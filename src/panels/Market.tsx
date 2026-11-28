@@ -62,8 +62,9 @@ export function Market() {
   );
 
   const filteredLots = useMemo(() => {
-    // Фильтруем лоты с ценой ниже порога отображения.
-    let result = lots.filter((l) => (sellerFilter === 'all' || friendIds?.has(String(l.sellerVkId))) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
+    const isFriendLot = (lot: MarketLot) => friendIds?.has(String(lot.sellerVkId)) === true;
+    const isBotLot = (lot: MarketLot) => String(lot.sellerVkId) === 'system';
+    let result = lots.filter((l) => (sellerFilter === 'friends' ? isFriendLot(l) : isBotLot(l)) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
 
     if (minPrice) {
       const min = Number(minPrice);
