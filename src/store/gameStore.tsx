@@ -53,9 +53,6 @@ function makeChestCharacter(minIncome: number, maxIncome: number): Character {
   return { id: uid(), name: rand(NAMES), avatar: rand(AVATARS), type: 'bot', rarity: 'Legendary', level: 1, basePower: income * 10, income, resaleCount: 0, boughtBySelf: false };
 }
 
-interface RefDbEntry { referrer: string; ref: string; name: string; avatar: string; totalEarned: number; joinedAt: number; bonusPaid: number; }
-function loadRefDb(): RefDbEntry[] { try { return JSON.parse(localStorage.getItem('ref_db_v1') || '[]'); } catch { return []; } }
-function saveRefDb(db: RefDbEntry[]) { localStorage.setItem('ref_db_v1', JSON.stringify(db)); }
 function parseRefFromUrl(): string | null { try { const ref = new URLSearchParams(window.location.search).get('ref'); if (ref && /^\d+$/.test(ref)) return ref; } catch { return null; } return null; }
 
 interface GameState {
@@ -122,23 +119,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const urlRef = parseRefFromUrl();
       let invitedBy: string | null = null;
 
-      if (urlRef && urlRef !== vkId) {
-        const db = loadRefDb();
-        if (!db.some((e) => e.ref === vkId)) {
-          invitedBy = urlRef;
-          db.push({ referrer: urlRef, ref: vkId, name: vkName, avatar: vkAvatar, totalEarned: 0, joinedAt: Date.now(), bonusPaid: REF_WELCOME_BONUS });
-          saveRefDb(db);
-          const key = `ref_bonus_${urlRef}`;
-          localStorage.setItem(key, String(Number(localStorage.getItem(key) || '0') + REF_WELCOME_BONUS));
-        }
-      }
-
       try {
-        await apiPost('/sync', { name: vkName, avatar: vkAvatar });
+        const syncResult = await apiPost<{ referralAccepted?: boolean }>('/sync', { name: vkName, avatar: vkAvatar, referralCode: urlRef || undefined });
+        invitedBy = syncResult.referralAccepted ? urlRef : null;
         const data = await apiGet<any>(`/player/${vkId}`);
-        const db = loadRefDb();
-        const myReferrals: ReferralInfo[] = db.filter((e) => e.referrer === vkId).map((e) => ({ vk_id: e.ref, name: e.name, avatar: e.avatar, totalEarned: e.totalEarned, joinedAt: e.joinedAt, bonusPaid: e.bonusPaid }));
-        const newbieBonus = invitedBy ? REF_NEWBIE_BONUS : 0;
+        const serverReferrals = await apiGet<ReferralInfo[]>('/referrals');
+        const newbieBonus = 0;
+
 
         setPlayer((prev) => ({
           ...prev, 
@@ -161,8 +148,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           careerLevel: data.career_level ?? data.careerLevel ?? 0, 
           myRefCode: vkId, 
           invitedBy, 
-          referrals: myReferrals, 
-          referralEarned: Number(localStorage.getItem(`ref_bonus_${vkId}`) || '0'),
+          referrals: serverReferrals,
+          referralEarned: serverReferrals.reduce((sum, referral) => sum + referral.bonusPaid, 0),
         }));
 
         try {
@@ -307,11 +294,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const link = getRefLink();
     try {
       await bridge.send('VKWebAppShowStoryBox', { background_type: 'image', url: link, stickers: [{ sticker_type: 'renderable', sticker: { content_type: 'image', url: 'https://i.imgur.com/8Z8Z8Z8.png' } }], attachment: { text: 'go_to', type: 'url', url: link } });
-      setPlayer((prev) => ({ ...prev, coins: prev.coins + STORY_SHARE_REWARD, totalEarned: (prev.totalEarned || 0) + STORY_SHARE_REWARD, lastStoryShareAt: Date.now() }));
-      notify('Опубликовано', `+${STORY_SHARE_REWARD.toLocaleString()} 💰`, 'success');
+      const reward = await apiPost<{ reward: number; coins: number; totalEarned: number; lastStoryShareAt: number }>('/story/reward');
+      setPlayer((prev) => ({ ...prev, coins: reward.coins, totalEarned: reward.totalEarned, lastStoryShareAt: reward.lastStoryShareAt }));
+      notify('Опубликовано', `+${reward.reward.toLocaleString()} 💰`, 'success');
     } catch {
-      try { await bridge.send('VKWebAppShare', { link }); setPlayer((prev) => ({ ...prev, coins: prev.coins + STORY_SHARE_REWARD, totalEarned: (prev.totalEarned || 0) + STORY_SHARE_REWARD, lastStoryShareAt: Date.now() })); notify('Опубликовано', `+${STORY_SHARE_REWARD.toLocaleString()} 💰`, 'success'); }
-      catch { notify('Не удалось', 'Попробуй позже', 'error'); }
+      try {
+        await bridge.send('VKWebAppShare', { link });
+        const reward = await apiPost<{ reward: number; coins: number; totalEarned: number; lastStoryShareAt: number }>('/story/reward');
+        setPlayer((prev) => ({ ...prev, coins: reward.coins, totalEarned: reward.totalEarned, lastStoryShareAt: reward.lastStoryShareAt }));
+        notify('Опубликовано', `+${reward.reward.toLocaleString()} 💰`, 'success');
+      } catch (error) {
+        notify('Не удалось', error instanceof Error ? error.message : 'Попробуй позже', 'error');
+      }
     }
   };
 
