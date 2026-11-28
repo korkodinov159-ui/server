@@ -47,6 +47,7 @@ export function Market() {
   }, []);
 
   const [maxPrice, setMaxPrice] = useState('');
+  const [sellerFilter, setSellerFilter] = useState<'all' | 'friends'>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const isCooldown = Date.now() < buyCooldownEnd;
@@ -62,7 +63,7 @@ export function Market() {
 
   const filteredLots = useMemo(() => {
     // Фильтруем лоты с ценой ниже порога отображения.
-    let result = lots.filter((l) => friendIds?.has(String(l.sellerVkId)) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
+    let result = lots.filter((l) => (sellerFilter === 'all' || friendIds?.has(String(l.sellerVkId))) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
 
     if (minPrice) {
       const min = Number(minPrice);
@@ -86,7 +87,7 @@ export function Market() {
     }
 
     return result;
-  }, [lots, friendIds, minPrice, maxPrice, sortBy, getLotPrice]);
+  }, [lots, friendIds, sellerFilter, minPrice, maxPrice, sortBy, getLotPrice]);
 
   const displayedLots = filteredLots.slice(0, visibleCount);
 
@@ -106,8 +107,8 @@ export function Market() {
           <div className="market-balance"><Icon24Coins aria-hidden="true" /><strong>{player.coins.toLocaleString('ru-RU')}</strong><span className="market-plus" aria-hidden="true">+</span></div>
         </header>
         <div className="market-tabs" role="tablist" aria-label="Фильтр продавцов">
-          <button type="button" role="tab" aria-selected="true" className="market-tab market-tab-active">Все</button>
-          <button type="button" role="tab" aria-selected="false" className="market-tab" disabled>Друзья</button>
+          <button type="button" role="tab" aria-selected={sellerFilter === 'all'} className={`market-tab ${sellerFilter === 'all' ? 'market-tab-active' : ''}`} onClick={() => { setSellerFilter('all'); setVisibleCount(PAGE_SIZE); }}>Все</button>
+          <button type="button" role="tab" aria-selected={sellerFilter === 'friends'} className={`market-tab ${sellerFilter === 'friends' ? 'market-tab-active' : ''}`} onClick={() => { setSellerFilter('friends'); setVisibleCount(PAGE_SIZE); }}>Друзья</button>
         </div>
 
         {isJudgmentDay && (
