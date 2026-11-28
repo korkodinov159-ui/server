@@ -5,6 +5,35 @@ const fs = require('fs');
 const path = require('path');
 
 const sqlite3 = require('sqlite3').verbose();
+const crypto = require('crypto');
+
+function getLaunchParams(req) {
+  return { ...(req.query || {}), ...(req.body || {}) };
+}
+
+function isValidVkLaunchParams(req) {
+  const params = getLaunchParams(req);
+  const sign = String(params.sign || '');
+  const appSecret = String(process.env.VK_APP_SECRET || '');
+  if (!sign || !appSecret || !/^\d+$/.test(String(params.vk_user_id || ''))) return false;
+
+  const encoded = Object.keys(params)
+    .filter((key) => key.startsWith('vk_'))
+    .sort()
+    .map((key) => `${key}=${encodeURIComponent(String(params[key]))}`)
+    .join('&');
+  const expected = crypto.createHmac('sha256', appSecret).update(encoded).digest('base64url');
+  return expected.length === sign.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sign));
+}
+
+function verifiedVkUser(req, res) {
+  if (!isValidVkLaunchParams(req)) {
+    res.status(401).json({ error: 'Недействительные параметры VK' });
+    return null;
+  }
+  return String(getLaunchParams(req).vk_user_id);
+}
+
 
 const adminIds = new Set(
   String(process.env.VK_ADMIN_IDS || '')
@@ -137,7 +166,9 @@ db.serialize(() => {
   `ALTER TABLE players ADD COLUMN last_income_collect_at INTEGER DEFAULT 0`,
 
 
+  `ALTER TABLE players ADD COLUMN referrer_vk_id TEXT DEFAULT NULL`,
   `ALTER TABLE players ADD COLUMN owned_by_vk_id TEXT DEFAULT NULL`,
+  `ALTER TABLE players ADD COLUMN referral_bonus_paid INTEGER DEFAULT 0`,
   `ALTER TABLE players ADD COLUMN premium INTEGER DEFAULT 0`,
   `ALTER TABLE players ADD COLUMN is_donut_patron INTEGER DEFAULT 0`,
   `ALTER TABLE players ADD COLUMN ad_income_buff_expires_at INTEGER DEFAULT 0`,
@@ -238,26 +269,51 @@ app.get('/health', (_req, res) => {
 
 // Клиент не может изменять баланс, подданных или total_earned через синхронизацию.
 app.post('/api/sync', (req, res) => {
-  const vkId = String(req.body?.vk_user_id || '');
+  const vkId = verifiedVkUser(req, res);
+  if (!vkId) return;
   const { name, avatar } = req.body;
-  if (!vkId) return res.status(401).json({ error: 'Не удалось определить игрока' });
+  const referralCode = String(req.body?.referralCode || '').trim();
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
     if (err) return res.status(500).json({ error: err.message });
-    const finish = () => db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (getErr, player) => getErr ? res.status(500).json({ error: getErr.message }) : res.json({ ...player, slaves: JSON.parse(player.characters || '[]') }));
-    if (row) return db.run(`UPDATE players SET name=?, avatar=? WHERE vk_id=?`, [name || row.name, avatar || row.avatar, vkId], finish);
-    db.run(`INSERT INTO players (vk_id,name,avatar,characters,max_characters,last_income_collect_at) VALUES (?,?,?,?,?,?)`, [vkId, name || 'Игрок', avatar || '', '[]', 1000, Date.now()], (insertErr) => insertErr ? res.status(500).json({ error: insertErr.message }) : finish());
+    const finish = () => db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (getErr, player) => getErr ? res.status(500).json({ error: getErr.message }) : res.json({ ...player, slaves: JSON.parse(player.characters || '[]'), referralAccepted: Boolean(player.referrer_vk_id) }));
+    const updateProfile = () => db.run(`UPDATE players SET name=?, avatar=? WHERE vk_id=?`, [name || row?.name || 'Игрок', avatar || row?.avatar || '', vkId], finish);
+    if (row) {
+      if (!row.referrer_vk_id && referralCode && referralCode !== vkId && /^\d+$/.test(referralCode)) {
+        return db.get(`SELECT vk_id FROM players WHERE vk_id=?`, [referralCode], (refErr, inviter) => {
+          if (refErr || !inviter) return updateProfile();
+          db.serialize(() => {
+            db.run('BEGIN IMMEDIATE TRANSACTION');
+            db.run(`UPDATE players SET name=?, avatar=?, referrer_vk_id=?, owned_by_vk_id=?, coins=coins+? WHERE vk_id=? AND referrer_vk_id IS NULL`, [name || row.name, avatar || row.avatar, referralCode, referralCode, 50000, vkId], function (claimErr) {
+              if (claimErr) return db.run('ROLLBACK', () => res.status(500).json({ error: claimErr.message }));
+              if (!this.changes) return db.run('ROLLBACK', () => updateProfile());
+              db.run(`UPDATE players SET coins=coins+? WHERE vk_id=?`, [100000, referralCode], (bonusErr) => bonusErr ? db.run('ROLLBACK', () => res.status(500).json({ error: bonusErr.message })) : db.run('COMMIT', (commitErr) => commitErr ? res.status(500).json({ error: commitErr.message }) : finish()));
+            });
+          });
+        });
+      }
+      return updateProfile();
+    }
+    const referrerId = referralCode && referralCode !== vkId && /^\d+$/.test(referralCode) ? referralCode : null;
+    const create = (validReferrer) => db.run(`INSERT INTO players (vk_id,name,avatar,characters,max_characters,last_income_collect_at,referrer_vk_id,owned_by_vk_id,coins) VALUES (?,?,?,?,?,?,?,?,?)`, [vkId, name || 'Игрок', avatar || '', '[]', 1000, Date.now(), validReferrer, validReferrer, validReferrer ? 105000 : 1000], (insertErr) => insertErr ? res.status(500).json({ error: insertErr.message }) : (validReferrer ? db.run(`UPDATE players SET coins=coins+? WHERE vk_id=?`, [100000, validReferrer], (bonusErr) => bonusErr ? res.status(500).json({ error: bonusErr.message }) : finish()) : finish()));
+    if (referrerId) return db.get(`SELECT vk_id FROM players WHERE vk_id=?`, [referrerId], (refErr, inviter) => refErr ? res.status(500).json({ error: refErr.message }) : create(inviter ? referrerId : null));
+    create(null);
   });
 });
 
+app.get('/api/referrals', (req, res) => {
+  const vkId = verifiedVkUser(req, res);
+  if (!vkId) return;
+  db.all(`SELECT vk_id, name, avatar, total_earned AS totalEarned, COALESCE(referral_bonus_paid, 100000) AS bonusPaid, COALESCE(last_income_collect_at, 0) AS joinedAt FROM players WHERE referrer_vk_id=? ORDER BY vk_id`, [vkId], (err, rows) => err ? res.status(500).json({ error: err.message }) : res.json(rows || []));
+});
+
+
 app.get('/api/player/:vkId', (req, res) => {
-  const vkId = String(req.params.vkId || req.query?.vk_user_id || '');
+  const vkId = String(req.params.vkId || '');
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
-  if (err) return res.status(500).json({ error: err.message });
-  if (!row) return res.status(404).json({ error: 'Игрок не найден' });
+    if (err) return res.status(500).json({ error: err.message });
+    if (!row) return res.status(404).json({ error: 'Игрок не найден' });
     const chars = JSON.parse(row.characters || '[]');
-
     res.json({ ...row, max_characters: Math.min(50000, Math.max(1000, Number(row.max_characters) || 1000)), slaves: chars, characters: chars, hasShield: Boolean(row.has_shield), isDonutPatron: Boolean(row.is_donut_patron), premium: Boolean(row.premium), lastIncomeCollectAt: row.last_income_collect_at || Date.now() });
-
   });
 });
 
@@ -280,17 +336,17 @@ const REGION_TYPES = {
 const regionRate = (region) => (REGION_TYPES[region.type]?.baseRate || 0) * Math.pow(1.35, Math.max(0, region.level - 1));
 
 app.get('/api/regions', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   db.all(`SELECT * FROM regions WHERE owner_vk_id=? ORDER BY id`, [vkId], (err, rows) => err ? res.status(500).json({ error: err.message }) : res.json((rows || []).map((r) => ({ ...r, meta: REGION_TYPES[r.type], rate: regionRate(r) }))));
 });
 
 app.get('/api/resources', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   db.get(`SELECT coins, ore, wood, food FROM players WHERE vk_id=?`, [vkId], (err, row) => err ? res.status(500).json({ error: err.message }) : res.json(row || { coins: 0, ore: 0, wood: 0, food: 0 }));
 });
 
 app.post('/api/regions/buy', (req, res) => {
-  const vkId = econUser(req); const type = String(req.body?.type || ''); const meta = REGION_TYPES[type];
+  const vkId = econUser(req, res); const type = String(req.body?.type || ''); const meta = REGION_TYPES[type];
   if (!meta) return res.status(400).json({ error: 'Неизвестный тип региона' });
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, player) => {
     if (err || !player) return res.status(404).json({ error: 'Игрок не найден' });
@@ -307,7 +363,7 @@ app.post('/api/regions/buy', (req, res) => {
 });
 
 app.post('/api/regions/upgrade', (req, res) => {
-  const vkId = econUser(req); const regionId = Number(req.body?.regionId);
+  const vkId = econUser(req, res); const regionId = Number(req.body?.regionId);
   db.get(`SELECT * FROM regions WHERE id=? AND owner_vk_id=?`, [regionId, vkId], (err, region) => {
     if (err || !region) return res.status(404).json({ error: 'Регион не найден' });
     if (region.level >= 10) return res.status(400).json({ error: 'Достигнут максимальный уровень' });
@@ -321,7 +377,7 @@ app.post('/api/regions/upgrade', (req, res) => {
 });
 
 app.post('/api/regions/collect', (req, res) => {
-  const vkId = econUser(req); const now = Date.now();
+  const vkId = econUser(req, res); const now = Date.now();
   db.all(`SELECT * FROM regions WHERE owner_vk_id=?`, [vkId], (err, regions) => {
     if (err) return res.status(500).json({ error: err.message });
     const income = { coins: 0, ore: 0, wood: 0, food: 0 };
@@ -351,9 +407,9 @@ app.get('/api/market', (req, res) => {
 const econBasePrice = (income) => Math.max(100, Math.floor(Math.pow(Math.max(1, income), 3) * 0.07));
 const econPrice = (ch) => Math.floor(econBasePrice(ch.income) * Math.pow(2.2, Math.min(ch.resaleCount || 0, 30)) * (ch.boughtBySelf ? 2.2 : 1));
 const econNextIncome = (income) => Math.min(500, Math.max(1, Math.ceil(income * 1.3)));
-const econUser = (req) => String(req.body?.vk_user_id || req.query?.vk_user_id || '');
+const econUser = (req, res) => verifiedVkUser(req, res);
 app.post('/api/admin/add-coins', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   const amount = Number(req.body?.amount);
   if (!isAdmin(vkId)) return res.status(403).json({ error: 'Доступ только для администратора' });
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1_000_000_000_000) return res.status(400).json({ error: 'Некорректная сумма' });
@@ -368,7 +424,7 @@ app.post('/api/admin/add-coins', (req, res) => {
 
 
 app.post('/api/collect', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   const now = Date.now();
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
     if (err || !row) return res.status(404).json({ error: 'Игрок не найден' });
@@ -402,7 +458,7 @@ app.post('/api/collect', (req, res) => {
 });
 
 app.post('/api/ad/reward', (req, res) => {
-  const vkId = econUser(req); const now = Date.now(); const day = new Date(now).toISOString().slice(0, 10);
+  const vkId = econUser(req, res); const now = Date.now(); const day = new Date(now).toISOString().slice(0, 10);
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
     if (err || !row) return res.status(404).json({ error: 'Игрок не найден' });
     const views = row.ad_views_day === day ? row.ad_views_today : 0;
@@ -411,7 +467,7 @@ app.post('/api/ad/reward', (req, res) => {
   });
 });
 app.post('/api/character/buy', (req, res) => {
-  const vkId = econUser(req); const lotId = String(req.body?.lotId || '');
+  const vkId = econUser(req, res); const lotId = String(req.body?.lotId || '');
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, player) => {
     if (err || !player) return res.status(404).json({ error: 'Игрок не найден' });
     db.get(`SELECT * FROM market_lots WHERE id=? AND (status='active' OR status IS NULL OR status='')`, [lotId], (lotErr, lot) => {
@@ -432,7 +488,7 @@ app.post('/api/character/buy', (req, res) => {
 });
 
 app.post('/api/character/sell', (req, res) => {
-  const vkId = econUser(req); const charId = String(req.body?.charId || '');
+  const vkId = econUser(req, res); const charId = String(req.body?.charId || '');
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
     if (err || !row) return res.status(404).json({ error: 'Игрок не найден' });
     const chars = JSON.parse(row.characters || '[]'); const index = chars.findIndex((item) => item.id === charId);
@@ -454,7 +510,7 @@ app.post('/api/character/sell', (req, res) => {
 
 app.post('/api/character/give-away', (req, res) => {
 
-  const vkId = econUser(req); const charId = String(req.body?.charId || '');
+  const vkId = econUser(req, res); const charId = String(req.body?.charId || '');
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
     if (err || !row) return res.status(404).json({ error: 'Игрок не найден' });
     const chars = JSON.parse(row.characters || '[]'); const ch = chars.find((item) => item.id === charId);
@@ -465,7 +521,7 @@ app.post('/api/character/give-away', (req, res) => {
 });
 
 app.post('/api/character/buyout-self', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
     if (err || !row) return res.status(404).json({ error: 'Игрок не найден' });
     if (!row.owned_by_vk_id) return res.status(400).json({ error: 'Игрок свободен' });
@@ -478,7 +534,7 @@ app.post('/api/character/buyout-self', (req, res) => {
 
 
 app.post('/api/career/claim', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   const levels = [
     [0, 0, 0, 10000, 0], [500000, 10, 1000000, 50000, 5], [5000000, 50, 10000000, 250000, 10],
     [25000000, 100, 50000000, 1000000, 20], [100000000, 500, 250000000, 5000000, 50],
@@ -504,7 +560,7 @@ app.post('/api/career/claim', (req, res) => {
 
 // Ежедневная награда хранится на сервере и начисляется атомарно.
 app.post('/api/daily-bonus', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   if (!vkId) return res.status(401).json({ error: 'Не удалось определить игрока' });
 
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, player) => {
@@ -539,7 +595,7 @@ app.post('/api/daily-bonus', (req, res) => {
 
 // Создание клана. Создатель автоматически становится лидером.
 app.post('/api/clan/create', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   const { name, vkGroupId, avatarUrl } = req.body;
   if (!vkId || !name || !vkGroupId) return res.status(400).json({ error: 'Нужны пользователь VK, название и сообщество' });
   const clanId = Math.random().toString(36).slice(2, 8);
@@ -557,7 +613,7 @@ app.post('/api/clan/create', (req, res) => {
 });
 
 app.post('/api/clan/join', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   const clanId = String(req.body?.clanId || '');
   if (!vkId || !clanId) return res.status(400).json({ error: 'Некорректные данные' });
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (playerErr, player) => {
@@ -573,7 +629,7 @@ app.post('/api/clan/join', (req, res) => {
 });
 
 app.post('/api/clan/leave', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   db.run(`UPDATE players SET clan_id=NULL, clan_role=NULL, clan_joined_at=0 WHERE vk_id=? AND clan_role!='leader'`, [vkId], function (err) {
     if (err) return res.status(500).json({ error: err.message });
     if (!this.changes) return res.status(400).json({ error: 'Лидер не может выйти из клана' });
@@ -582,7 +638,7 @@ app.post('/api/clan/leave', (req, res) => {
 });
 
 app.post('/api/clan/shop', (req, res) => {
-  const vkId = econUser(req);
+  const vkId = econUser(req, res);
   const clanId = String(req.body?.clanId || '');
   const item = String(req.body?.item || '');
   if (item !== 'level_up' && item !== 'buff_income' && item !== 'buy_slot') return res.status(400).json({ error: 'Неизвестное улучшение' });
@@ -631,8 +687,8 @@ const auctionLots = [
   [5, 'Цепи защиты', '🔗', 'Защита подданных на 14 дней', 'Защита', 200000, 150000, 9, 25, 0],
 ];
 
-function auctionUser(req) {
-  return String(req.body?.vk_user_id || req.query?.vk_user_id || '');
+function auctionUser(req, res) {
+  return verifiedVkUser(req, res);
 }
 function auctionError(res, status, error) { return res.status(status).json({ error }); }
 
@@ -661,7 +717,7 @@ app.get('/api/auction/lots', (req, res) => {
 
 
 app.get('/api/auction/history', (req, res) => {
-  const vkId = auctionUser(req);
+  const vkId = auctionUser(req, res);
   if (!vkId) return auctionError(res, 401, 'Не удалось определить игрока');
   db.all(`SELECT b.*, l.name, l.emoji FROM auction_bids b JOIN auction_lots l ON l.id=b.lot_id WHERE b.vk_id=? ORDER BY b.created_at DESC LIMIT 50`, [vkId], (err, rows) => {
     if (err) return auctionError(res, 500, err.message);
@@ -670,7 +726,7 @@ app.get('/api/auction/history', (req, res) => {
 });
 
 app.get('/api/auction/inventory', (req, res) => {
-  const vkId = auctionUser(req);
+  const vkId = auctionUser(req, res);
   if (!vkId) return auctionError(res, 401, 'Не удалось определить игрока');
   db.all(`SELECT * FROM auction_inventory WHERE vk_id=? ORDER BY awarded_at DESC`, [vkId], (err, rows) => err ? auctionError(res, 500, err.message) : res.json(rows || []));
 });
@@ -688,7 +744,7 @@ app.get('/api/auction/rating', (req, res) => {
 });
 
 app.post('/api/auction/resource-lot', (req, res) => {
-  const vkId = auctionUser(req); const resource = String(req.body?.resource || ''); const amount = Number(req.body?.amount); const price = Number(req.body?.price);
+  const vkId = auctionUser(req, res); const resource = String(req.body?.resource || ''); const amount = Number(req.body?.amount); const price = Number(req.body?.price);
   if (!vkId || !['ore', 'wood', 'food'].includes(resource) || !Number.isInteger(amount) || amount <= 0 || !Number.isInteger(price) || price <= 0) return auctionError(res, 400, 'Некорректный ресурсный лот');
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, player) => {
     if (err || !player) return auctionError(res, 404, 'Игрок не найден');
@@ -702,7 +758,7 @@ app.post('/api/auction/resource-lot', (req, res) => {
 });
 
 app.post('/api/auction/resource-buy', (req, res) => {
-  const vkId = auctionUser(req); const lotId = Number(req.body?.lotId);
+  const vkId = auctionUser(req, res); const lotId = Number(req.body?.lotId);
   db.serialize(() => {
     db.run('BEGIN IMMEDIATE TRANSACTION');
     db.get(`SELECT * FROM auction_lots WHERE id=? AND category='Ресурсы' AND status='active'`, [lotId], (err, lot) => {
@@ -720,7 +776,10 @@ app.post('/api/auction/resource-buy', (req, res) => {
 });
 
 app.post('/api/auction/bid', (req, res) => {
+  const vkId = auctionUser(req, res);
+  const lotId = Number(req.body?.lotId);
   const requestId = String(req.body?.requestId || '');
+
   if (!vkId || !Number.isInteger(lotId) || !requestId || requestId.length > 100) return auctionError(res, 400, 'Некорректная ставка');
 
   db.serialize(() => {
