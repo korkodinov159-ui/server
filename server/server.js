@@ -164,7 +164,7 @@ db.serialize(() => {
 [
   `ALTER TABLE players ADD COLUMN characters TEXT DEFAULT '[]'`,
   `ALTER TABLE players ADD COLUMN last_income_collect_at INTEGER DEFAULT 0`,
-
+  `ALTER TABLE players ADD COLUMN last_story_share_at INTEGER DEFAULT 0`,
 
   `ALTER TABLE players ADD COLUMN referrer_vk_id TEXT DEFAULT NULL`,
   `ALTER TABLE players ADD COLUMN owned_by_vk_id TEXT DEFAULT NULL`,
@@ -558,6 +558,19 @@ app.post('/api/career/claim', (req, res) => {
   });
 });
 
+// Ежедневная награда хранится на сервере и начисляется атомарно.
+app.post('/api/story/reward', (req, res) => {
+  const vkId = econUser(req, res);
+  if (!vkId) return;
+  const now = Date.now();
+  const reward = 600000;
+  const cooldown = 60 * 60 * 1000;
+  db.run(`UPDATE players SET coins=coins+?, total_earned=total_earned+?, last_story_share_at=? WHERE vk_id=? AND (last_story_share_at IS NULL OR last_story_share_at <= ?)`, [reward, reward, now, vkId, now - cooldown], function (err) {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!this.changes) return db.get(`SELECT last_story_share_at FROM players WHERE vk_id=?`, [vkId], (_getErr, row) => res.status(429).json({ error: 'Награда уже получена недавно', nextAvailableAt: Number(row?.last_story_share_at || now) + cooldown }));
+    db.get(`SELECT coins, total_earned, last_story_share_at FROM players WHERE vk_id=?`, [vkId], (getErr, row) => getErr ? res.status(500).json({ error: getErr.message }) : res.json({ reward, coins: row.coins, totalEarned: row.total_earned, lastStoryShareAt: row.last_story_share_at, nextAvailableAt: now + cooldown }));
+  });
+});
 // Ежедневная награда хранится на сервере и начисляется атомарно.
 app.post('/api/daily-bonus', (req, res) => {
   const vkId = econUser(req, res);

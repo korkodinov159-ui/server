@@ -294,11 +294,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const link = getRefLink();
     try {
       await bridge.send('VKWebAppShowStoryBox', { background_type: 'image', url: link, stickers: [{ sticker_type: 'renderable', sticker: { content_type: 'image', url: 'https://i.imgur.com/8Z8Z8Z8.png' } }], attachment: { text: 'go_to', type: 'url', url: link } });
-      setPlayer((prev) => ({ ...prev, coins: prev.coins + STORY_SHARE_REWARD, totalEarned: (prev.totalEarned || 0) + STORY_SHARE_REWARD, lastStoryShareAt: Date.now() }));
-      notify('Опубликовано', `+${STORY_SHARE_REWARD.toLocaleString()} 💰`, 'success');
+      const reward = await apiPost<{ reward: number; coins: number; totalEarned: number; lastStoryShareAt: number }>('/story/reward');
+      setPlayer((prev) => ({ ...prev, coins: reward.coins, totalEarned: reward.totalEarned, lastStoryShareAt: reward.lastStoryShareAt }));
+      notify('Опубликовано', `+${reward.reward.toLocaleString()} 💰`, 'success');
     } catch {
-      try { await bridge.send('VKWebAppShare', { link }); setPlayer((prev) => ({ ...prev, coins: prev.coins + STORY_SHARE_REWARD, totalEarned: (prev.totalEarned || 0) + STORY_SHARE_REWARD, lastStoryShareAt: Date.now() })); notify('Опубликовано', `+${STORY_SHARE_REWARD.toLocaleString()} 💰`, 'success'); }
-      catch { notify('Не удалось', 'Попробуй позже', 'error'); }
+      try {
+        await bridge.send('VKWebAppShare', { link });
+        const reward = await apiPost<{ reward: number; coins: number; totalEarned: number; lastStoryShareAt: number }>('/story/reward');
+        setPlayer((prev) => ({ ...prev, coins: reward.coins, totalEarned: reward.totalEarned, lastStoryShareAt: reward.lastStoryShareAt }));
+        notify('Опубликовано', `+${reward.reward.toLocaleString()} 💰`, 'success');
+      } catch (error) {
+        notify('Не удалось', error instanceof Error ? error.message : 'Попробуй позже', 'error');
+      }
     }
   };
 
