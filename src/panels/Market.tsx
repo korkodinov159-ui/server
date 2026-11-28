@@ -1,4 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import bridge from '@vkontakte/vk-bridge';
+
 
 
 import { Icon24Coins } from '@vkontakte/icons';
@@ -19,6 +21,31 @@ export function Market() {
 
   const [sortBy, setSortBy] = useState<'asc' | 'desc' | 'none'>('asc');
   const [minPrice, setMinPrice] = useState('');
+  const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
+  const [friendsLoading, setFriendsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadFriends = async () => {
+      try {
+        const auth = await bridge.send('VKWebAppGetAuthToken', { app_id: 51814389, scope: 'friends' });
+        const response = await bridge.send('VKWebAppCallAPIMethod', {
+          method: 'friends.getAppUsers',
+          params: { access_token: auth.access_token, v: '5.199' },
+        });
+        if (cancelled) return;
+        const ids = Array.isArray(response.response?.items) ? response.response.items.map((id: number) => String(id)) : [];
+        setFriendIds(new Set(ids));
+      } catch {
+        if (!cancelled) setFriendIds(new Set());
+      } finally {
+        if (!cancelled) setFriendsLoading(false);
+      }
+    };
+    void loadFriends();
+    return () => { cancelled = true; };
+  }, []);
+
   const [maxPrice, setMaxPrice] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
@@ -35,7 +62,7 @@ export function Market() {
 
   const filteredLots = useMemo(() => {
     // Фильтруем лоты с ценой ниже порога отображения.
-    let result = lots.filter((l) => getLotPrice(l) < MARKET_HIDE_THRESHOLD);
+    let result = lots.filter((l) => friendIds?.has(String(l.sellerVkId)) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
 
     if (minPrice) {
       const min = Number(minPrice);
@@ -59,7 +86,7 @@ export function Market() {
     }
 
     return result;
-  }, [lots, minPrice, maxPrice, sortBy, getLotPrice]);
+  }, [lots, friendIds, minPrice, maxPrice, sortBy, getLotPrice]);
 
   const displayedLots = filteredLots.slice(0, visibleCount);
 
@@ -121,7 +148,13 @@ export function Market() {
             className="custom-input" />
         </div>
 
+        {friendsLoading && (
+          <div style={{ textAlign: 'center', color: '#888', marginBottom: 12 }}>Загружаем друзей из VK...</div>
+        )}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '65vh', overflowY: 'auto', paddingRight: 4, marginBottom: 16 }}>
+
+
           {displayedLots.map((lot) => {
             const oldPrice = getLotPrice(lot);
             const finalPrice = eventPhase === 'DISCOUNT_PHASE' ? Math.floor(oldPrice / 2) : oldPrice;

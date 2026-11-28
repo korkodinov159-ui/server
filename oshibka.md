@@ -26,3 +26,5 @@
 - ☑ `npm run build`
 - ☐ `npm run lint`
 - ☑ `node --check server/server.js`
+
+- ☑ Рынок фильтруется по riends.getAppUsers: показываются только лоты друзей, установивших приложение.
