@@ -13,6 +13,8 @@ const BUILDINGS = [['production_level', 'Производство'], ['storage_l
 
 export function Regions() {
   const { regions, resources, dailyTask, claimRegionDailyTask, buyRegion, upgradeRegion, collectRegions } = useGame();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const [ranking, setRanking] = useState<Array<{ vkId: string; regionCount: number; totalRate: number }>>([]);
   const selected = regions.find((region) => region.id === selectedId);
 
