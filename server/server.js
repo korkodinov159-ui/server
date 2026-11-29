@@ -450,11 +450,23 @@ const WORLD_REGION_DEFS = [
 ];
 const worldBonusType = () => ['farm', 'lumber', 'mine', 'port'][Math.floor(Date.now() / 86400000) % 4];
 db.run(`CREATE TABLE IF NOT EXISTS world_regions (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, emoji TEXT NOT NULL, cost INTEGER NOT NULL, base_rate INTEGER NOT NULL, defense INTEGER NOT NULL, owner_vk_id TEXT, level INTEGER DEFAULT 1, protection_until INTEGER DEFAULT 0, production_level INTEGER DEFAULT 1, storage_level INTEGER DEFAULT 1, fortress_level INTEGER DEFAULT 1, last_collected_at INTEGER DEFAULT 0)`);
+db.run(`CREATE TABLE IF NOT EXISTS world_region_history (id INTEGER PRIMARY KEY AUTOINCREMENT, region_id TEXT NOT NULL, owner_vk_id TEXT, action TEXT NOT NULL, cost INTEGER DEFAULT 0, created_at INTEGER NOT NULL)`);
+db.run(`CREATE TABLE IF NOT EXISTS world_region_rankings (vk_id TEXT PRIMARY KEY, region_count INTEGER DEFAULT 0, total_rate INTEGER DEFAULT 0, updated_at INTEGER NOT NULL)`);
+const WORLD_REGION_LIMIT = 2;
+
 db.run(`ALTER TABLE world_regions ADD COLUMN last_collected_at INTEGER DEFAULT 0`, () => {});
 
 for (const r of WORLD_REGION_DEFS) db.run(`INSERT OR IGNORE INTO world_regions (id,name,type,emoji,cost,base_rate,defense) VALUES (?,?,?,?,?,?,?)`, r);
 const worldRate = (r) => Math.floor(Number(r.base_rate) * Math.pow(1.35, Math.max(0, Number(r.level) - 1)) * (r.type === worldBonusType() ? 2 : 1) * (1 + (Number(r.production_level) - 1) * 0.2));
 const worldMap = (rows) => rows.map((r) => ({ ...r, rate: worldRate(r), isBonus: r.type === worldBonusType(), isMine: String(r.owner_vk_id || '') === String(r._viewer || '') }));
+app.get('/api/world-regions/ranking', (req, res) => {
+  econUser(req, res);
+  db.all(`SELECT owner_vk_id AS vkId, COUNT(*) AS regionCount, COALESCE(SUM(base_rate),0) AS totalRate FROM world_regions WHERE owner_vk_id IS NOT NULL GROUP BY owner_vk_id ORDER BY regionCount DESC, totalRate DESC LIMIT 20`, [], (err, rows) => err ? res.status(500).json({ error: err.message }) : res.json(rows || []));
+});
+app.get('/api/world-regions/history', (req, res) => {
+  econUser(req, res);
+  db.all(`SELECT region_id AS regionId, owner_vk_id AS ownerVkId, action, cost, created_at AS createdAt FROM world_region_history ORDER BY created_at DESC LIMIT 30`, [], (err, rows) => err ? res.status(500).json({ error: err.message }) : res.json(rows || []));
+});
 app.get('/api/world-regions', (req, res) => {
   const vkId = econUser(req, res);
   db.all(`SELECT * FROM world_regions ORDER BY rowid`, [], (err, rows) => err ? res.status(500).json({ error: err.message }) : res.json(worldMap((rows || []).map((r) => ({ ...r, _viewer: vkId })))));
@@ -464,10 +476,19 @@ app.post('/api/world-regions/claim', (req, res) => {
   db.get(`SELECT * FROM world_regions WHERE id=?`, [id], (err, region) => {
     if (err || !region) return res.status(404).json({ error: 'Регион не найден' });
     if (region.owner_vk_id) return res.status(409).json({ error: 'Регион уже занят другим игроком' });
-    db.get(`SELECT coins FROM players WHERE vk_id=?`, [vkId], (playerErr, player) => {
-      if (playerErr || !player) return res.status(404).json({ error: 'Игрок не найден' });
-      if (player.coins < region.cost) return res.status(400).json({ error: 'Недостаточно монет' });
-      db.run(`UPDATE players SET coins=coins-? WHERE vk_id=?`, [region.cost, vkId], (payErr) => db.run(`UPDATE world_regions SET owner_vk_id=?, protection_until=? WHERE id=? AND owner_vk_id IS NULL`, [vkId, Date.now() + 86400000, id], function claimDone(updateErr) { if (payErr || updateErr || !this.changes) return res.status(409).json({ error: 'Регион уже занят или покупка не выполнена' }); res.json({ success: true, regionId: id, coins: player.coins - region.cost }); }));
+    db.get(`SELECT COUNT(*) AS count FROM world_regions WHERE owner_vk_id=?`, [vkId], (countErr, countRow) => {
+      if (countErr) return res.status(500).json({ error: countErr.message });
+      if (Number(countRow.count) >= WORLD_REGION_LIMIT) return res.status(400).json({ error: `Можно владеть максимум ${WORLD_REGION_LIMIT} регионами` });
+      db.get(`SELECT coins FROM players WHERE vk_id=?`, [vkId], (playerErr, player) => {
+        if (playerErr || !player) return res.status(404).json({ error: 'Игрок не найден' });
+        if (player.coins < region.cost) return res.status(400).json({ error: 'Недостаточно монет' });
+        const now = Date.now();
+        db.run(`UPDATE players SET coins=coins-? WHERE vk_id=?`, [region.cost, vkId], (payErr) => db.run(`UPDATE world_regions SET owner_vk_id=?, protection_until=?, last_collected_at=? WHERE id=? AND owner_vk_id IS NULL`, [vkId, now + 86400000, now, id], function claimDone(updateErr) {
+          if (payErr || updateErr || !this.changes) return res.status(409).json({ error: 'Регион уже занят или покупка не выполнена' });
+          db.run(`INSERT INTO world_region_history (region_id, owner_vk_id, action, cost, created_at) VALUES (?,?,?,?,?)`, [id, vkId, 'claim', region.cost, now]);
+          res.json({ success: true, regionId: id, coins: player.coins - region.cost });
+        }));
+      });
     });
   });
 });

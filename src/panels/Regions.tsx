@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Panel, PanelHeader, Div } from '@vkontakte/vkui';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiGet } from '../api/client';
 import { useGame } from '../store/gameStore';
 
 const WORLD_POSITIONS: React.CSSProperties[] = [
@@ -12,12 +13,16 @@ const BUILDINGS = [['production_level', 'Производство'], ['storage_l
 
 export function Regions() {
   const { regions, resources, dailyTask, claimRegionDailyTask, buyRegion, upgradeRegion, collectRegions } = useGame();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ranking, setRanking] = useState<Array<{ vkId: string; regionCount: number; totalRate: number }>>([]);
   const selected = regions.find((region) => region.id === selectedId);
+
+  useEffect(() => { void apiGet<Array<{ vkId: string; regionCount: number; totalRate: number }>>('/world-regions/ranking').then(setRanking).catch(() => {}); }, [regions]);
   return (
     <Panel id="regions" className="custom-app-bg">
       <PanelHeader style={{ background: 'transparent' }}>Мировая карта</PanelHeader>
       <Div className="page-shell page-content regions-page">
+        <div className="glass-panel"><strong>🏆 Рейтинг владельцев</strong>{ranking.length === 0 ? <p className="text-sub">Пока никто не захватил регион</p> : ranking.slice(0, 3).map((item, index) => <p key={item.vkId}>#{index + 1} · {item.vkId} — {item.regionCount} региона · {item.totalRate}/ч</p>)}</div>
+
         <div className="glass-panel region-resources" aria-label="Ресурсы"><b>💰 {resources.coins.toLocaleString('ru-RU')}</b><b>⛏️ {resources.ore}</b><b>🪵 {resources.wood}</b><b>🍞 {resources.food}</b></div>
         {dailyTask && <div className="glass-panel region-daily-task"><strong>🎯 Задание дня</strong><p>Соберите ресурсы: {dailyTask.progress}/{dailyTask.target}</p><p className="text-sub">{dailyTask.bonusText}</p><button className="btn-primary" onClick={() => void claimRegionDailyTask()} disabled={dailyTask.progress < dailyTask.target || dailyTask.claimed}>{dailyTask.claimed ? 'Награда получена' : `Забрать · ${dailyTask.reward.toLocaleString('ru-RU')} 💰`}</button></div>}
         <button className="btn-primary" onClick={() => void collectRegions()}>Собрать ресурсы</button>
