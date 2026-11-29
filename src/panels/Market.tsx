@@ -1,6 +1,8 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import bridge from '@vkontakte/vk-bridge';
 
+import {Icon28CoinsOutline} from '@vkontakte/icons';
+
 
 
 import { Icon24Coins } from '@vkontakte/icons';
@@ -62,8 +64,9 @@ export function Market() {
   );
 
   const filteredLots = useMemo(() => {
-    // Фильтруем лоты с ценой ниже порога отображения.
-    let result = lots.filter((l) => (sellerFilter === 'all' || friendIds?.has(String(l.sellerVkId))) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
+    const isFriendLot = (lot: MarketLot) => friendIds?.has(String(lot.sellerVkId)) === true;
+    const isBotLot = (lot: MarketLot) => String(lot.sellerVkId) === 'system';
+    let result = lots.filter((l) => (sellerFilter === 'friends' ? isFriendLot(l) : isBotLot(l)) && getLotPrice(l) < MARKET_HIDE_THRESHOLD);
 
     if (minPrice) {
       const min = Number(minPrice);
@@ -73,6 +76,7 @@ export function Market() {
       const max = Number(maxPrice);
       if (Number.isFinite(max)) result = result.filter((l) => getLotPrice(l) <= max);
     }
+
 
     if (sortBy === 'asc') {
       result.sort((a, b) => {
@@ -159,7 +163,6 @@ export function Market() {
           {displayedLots.map((lot) => {
             const oldPrice = getLotPrice(lot);
             const finalPrice = eventPhase === 'DISCOUNT_PHASE' ? Math.floor(oldPrice / 2) : oldPrice;
-            const resaleCount = lot.character.resaleCount || 0;
             return (
               <div key={lot.id} className="glass-panel market-lot-card" role="button" tabIndex={0} onClick={() => openProfile({ vk_id: lot.character.ownerVkId || lot.sellerVkId || lot.id, name: lot.character.ownerName || lot.sellerName, avatar: lot.character.ownerAvatar || lot.character.avatar, coins: 0, income: lot.character.income, slaves: [lot.character], clanName: undefined })} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 16, marginBottom: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
@@ -167,10 +170,9 @@ export function Market() {
                   <div style={{ marginLeft: 12, minWidth: 0 }}>
                     <div className="text-value" style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>{lot.character.name}</div>
                     <div style={{ color: '#4ade80', fontSize: 13, fontWeight: 600, marginTop: 2 }}>
-                      +{lot.character.income} 💰 / ч → после покупки +{Math.min(500, Math.ceil(lot.character.income * 1.3))} 💰 / ч
+                      +{lot.character.income} <Icon28CoinsOutline/> / ч → после покупки +{Math.min(500, Math.ceil(lot.character.income * 1.3))} <Icon28CoinsOutline/> / ч
                     </div>
                     <div style={{ fontSize: 10, color: '#888', marginTop: 2 }}>
-                      {resaleCount > 0 ? `🔄 Перепродажа ×${resaleCount}` : '🆕 Новый'}
                       {lot.character.boughtBySelf ? ' • Выкуплен' : ''}
                     </div>
                   </div>

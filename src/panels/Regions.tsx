@@ -11,6 +11,15 @@ const REGION_ZONES: Array<{ type: Region['type']; emoji: string; name: string; d
   { type: 'port', emoji: '⚓', name: 'Порт', description: 'Торговля и ресурсы', position: { left: '49%', top: '48%', width: '49%', height: '30%' } },
 ];
 
+const REGION_PURCHASE_COSTS: Record<Region['type'], number> = {
+  farm: 180_000,
+  lumber: 250_000,
+  mine: 300_000,
+  port: 500_000,
+};
+
+
+
 export function Regions() {
   const { regions, resources, buyRegion, upgradeRegion, collectRegions } = useGame();
   const [selectedType, setSelectedType] = useState<Region['type'] | null>(null);
@@ -38,7 +47,7 @@ export function Regions() {
           <section className="region-dialog glass-panel" role="dialog" aria-modal="true" aria-labelledby="region-dialog-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="region-dialog-close" onClick={() => setSelectedType(null)} aria-label="Закрыть">×</button>
             <div className="region-dialog-icon">{selectedZone.emoji}</div><h2 id="region-dialog-title">{selectedZone.name}</h2><p className="text-sub">{selectedZone.description}</p>
-            {selectedRegion ? <><div className="region-stats"><span>Уровень <strong>{selectedRegion.level}/10</strong></span><span>Доход <strong>{Math.floor(selectedRegion.rate)} в час</strong></span></div><button className="btn-primary" onClick={() => void upgradeRegion(selectedRegion.id)} disabled={selectedRegion.level >= 10}>{selectedRegion.level >= 10 ? 'Максимальный уровень' : `Улучшить · ${selectedRegion.meta.cost.toLocaleString('ru-RU')} 💰`}</button></> : <><p>Этот регион ещё не захвачен. Купите его, чтобы начать добычу ресурсов.</p><button className="btn-primary" onClick={() => void buyRegion(selectedZone.type)}>Захватить регион</button></>}
+            {selectedRegion ? <><div className="region-stats"><span>Уровень <strong>{selectedRegion.level}/10</strong></span><span>Доход <strong>{Math.floor(selectedRegion.rate)} в час</strong></span></div><button className="btn-primary" onClick={() => void upgradeRegion(selectedRegion.id)} disabled={selectedRegion.level >= 10}>{selectedRegion.level >= 10 ? 'Максимальный уровень' : `Улучшить · ${Math.floor(selectedRegion.meta.cost * Math.pow(1.8, selectedRegion.level)).toLocaleString('ru-RU')} 💰`}</button></> : <><p>Этот регион ещё не захвачен. Купите его, чтобы начать добычу ресурсов.</p><p className="text-sub"><strong>Цена захвата: {REGION_PURCHASE_COSTS[selectedZone.type].toLocaleString('ru-RU')} 💰</strong></p><button className="btn-primary" onClick={() => void buyRegion(selectedZone.type)}>Захватить за {REGION_PURCHASE_COSTS[selectedZone.type].toLocaleString('ru-RU')} 💰</button></>}
           </section>
         </div>}
       </Div>
