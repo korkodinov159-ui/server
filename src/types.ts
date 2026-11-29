@@ -44,12 +44,23 @@ export interface ReferralInfo {
 }
 
 export interface Region {
-  id: number;
+  name: string;
+  emoji: string;
+  cost: number;
+  defense: number;
+
+  id: number | string;
   type: 'lumber' | 'mine' | 'farm' | 'port';
   level: number;
   rate: number;
   meta: { name: string; emoji: string; resource: string; baseRate: number; cost: number };
-  last_collected_at: number;
+  owner_vk_id?: string | null;
+  protection_until?: number;
+  production_level?: number;
+  storage_level?: number;
+  fortress_level?: number;
+  isBonus?: boolean;
+  isMine?: boolean;
 }
 
 export interface Resources {

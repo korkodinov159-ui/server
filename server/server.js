@@ -432,6 +432,65 @@ app.post('/api/regions/collect', (req, res) => {
   });
 });
 
+
+// === WORLD REGIONS: новая общая карта сезона ===
+const WORLD_REGION_DEFS = [
+  ['north-mine', 'Северная шахта', 'mine', '⛏️', 320000, 12, 80],
+  ['dark-forest', 'Тёмный лес', 'lumber', '🌲', 260000, 14, 70],
+  ['golden-fields', 'Золотые поля', 'farm', '🌾', 190000, 18, 60],
+  ['trade-port', 'Торговый порт', 'port', '⚓', 520000, 3200, 100],
+  ['stone-valley', 'Каменная долина', 'mine', '🪨', 420000, 20, 120],
+  ['river-woods', 'Речные угодья', 'lumber', '🌳', 360000, 22, 100],
+  ['sunny-meadow', 'Солнечный луг', 'farm', '🌻', 300000, 28, 90],
+  ['old-harbor', 'Старый причал', 'port', '🚢', 700000, 5000, 150],
+  ['crystal-cave', 'Кристальная пещера', 'mine', '💎', 1000000, 45, 220],
+  ['ancient-grove', 'Древняя роща', 'lumber', '🌿', 850000, 48, 200],
+  ['royal-farm', 'Королевская ферма', 'farm', '👑', 780000, 55, 180],
+  ['imperial-port', 'Императорский порт', 'port', '🏰', 1500000, 9000, 300],
+];
+const worldBonusType = () => ['farm', 'lumber', 'mine', 'port'][Math.floor(Date.now() / 86400000) % 4];
+db.run(`CREATE TABLE IF NOT EXISTS world_regions (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, emoji TEXT NOT NULL, cost INTEGER NOT NULL, base_rate INTEGER NOT NULL, defense INTEGER NOT NULL, owner_vk_id TEXT, level INTEGER DEFAULT 1, protection_until INTEGER DEFAULT 0, production_level INTEGER DEFAULT 1, storage_level INTEGER DEFAULT 1, fortress_level INTEGER DEFAULT 1, last_collected_at INTEGER DEFAULT 0)`);
+db.run(`ALTER TABLE world_regions ADD COLUMN last_collected_at INTEGER DEFAULT 0`, () => {});
+
+for (const r of WORLD_REGION_DEFS) db.run(`INSERT OR IGNORE INTO world_regions (id,name,type,emoji,cost,base_rate,defense) VALUES (?,?,?,?,?,?,?)`, r);
+const worldRate = (r) => Math.floor(Number(r.base_rate) * Math.pow(1.35, Math.max(0, Number(r.level) - 1)) * (r.type === worldBonusType() ? 2 : 1) * (1 + (Number(r.production_level) - 1) * 0.2));
+const worldMap = (rows) => rows.map((r) => ({ ...r, rate: worldRate(r), isBonus: r.type === worldBonusType(), isMine: String(r.owner_vk_id || '') === String(r._viewer || '') }));
+app.get('/api/world-regions', (req, res) => {
+  const vkId = econUser(req, res);
+  db.all(`SELECT * FROM world_regions ORDER BY rowid`, [], (err, rows) => err ? res.status(500).json({ error: err.message }) : res.json(worldMap((rows || []).map((r) => ({ ...r, _viewer: vkId })))));
+});
+app.post('/api/world-regions/claim', (req, res) => {
+  const vkId = econUser(req, res); const id = String(req.body?.regionId || '');
+  db.get(`SELECT * FROM world_regions WHERE id=?`, [id], (err, region) => {
+    if (err || !region) return res.status(404).json({ error: 'Регион не найден' });
+    if (region.owner_vk_id) return res.status(409).json({ error: 'Регион уже занят другим игроком' });
+    db.get(`SELECT coins FROM players WHERE vk_id=?`, [vkId], (playerErr, player) => {
+      if (playerErr || !player) return res.status(404).json({ error: 'Игрок не найден' });
+      if (player.coins < region.cost) return res.status(400).json({ error: 'Недостаточно монет' });
+      db.run(`UPDATE players SET coins=coins-? WHERE vk_id=?`, [region.cost, vkId], (payErr) => db.run(`UPDATE world_regions SET owner_vk_id=?, protection_until=? WHERE id=? AND owner_vk_id IS NULL`, [vkId, Date.now() + 86400000, id], function claimDone(updateErr) { if (payErr || updateErr || !this.changes) return res.status(409).json({ error: 'Регион уже занят или покупка не выполнена' }); res.json({ success: true, regionId: id, coins: player.coins - region.cost }); }));
+    });
+  });
+});
+app.post('/api/world-regions/collect', (req, res) => {
+  const vkId = econUser(req, res); const now = Date.now();
+  db.all(`SELECT * FROM world_regions WHERE owner_vk_id=?`, [vkId], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    const income = { coins: 0, ore: 0, wood: 0, food: 0 };
+    for (const region of rows || []) { const hours = Math.max(0, now - Number(region.last_collected_at || now)) / 3600000; const amount = Math.floor(hours * worldRate(region)); const resource = REGION_TYPES[region.type]?.resource; if (resource) income[resource] += amount; }
+    db.serialize(() => { db.run('BEGIN IMMEDIATE TRANSACTION'); db.run(`UPDATE players SET coins=coins+?, ore=ore+?, wood=wood+?, food=food+? WHERE vk_id=?`, [income.coins, income.ore, income.wood, income.food, vkId]); db.run(`UPDATE world_regions SET last_collected_at=? WHERE owner_vk_id=?`, [now, vkId], (updateErr) => updateErr ? db.run('ROLLBACK', () => res.status(500).json({ error: updateErr.message })) : db.run('COMMIT', () => res.json({ success: true, income }))); });
+  });
+});
+
+app.post('/api/world-regions/upgrade', (req, res) => {
+  const vkId = econUser(req, res); const id = String(req.body?.regionId || ''); const building = ['production_level', 'storage_level', 'fortress_level'].includes(String(req.body?.building)) ? String(req.body.building) : 'production_level';
+  db.get(`SELECT * FROM world_regions WHERE id=? AND owner_vk_id=?`, [id, vkId], (err, region) => {
+    if (err || !region) return res.status(404).json({ error: 'Ваш регион не найден' });
+    const level = Number(region[building]); if (level >= 10) return res.status(400).json({ error: 'Здание уже максимального уровня' });
+    const cost = Math.floor(region.cost * Math.pow(1.7, level - 1) * (building === 'fortress_level' ? 1.2 : 1));
+    db.run(`UPDATE players SET coins=coins-? WHERE vk_id=? AND coins>=?`, [cost, vkId, cost], function upgradePaid(payErr) { if (payErr || !this.changes) return res.status(400).json({ error: 'Недостаточно монет' }); db.run(`UPDATE world_regions SET ${building}=${building}+1, level=MAX(level, ?) WHERE id=? AND owner_vk_id=?`, [level + 1, id, vkId], (updateErr) => updateErr ? res.status(500).json({ error: updateErr.message }) : res.json({ success: true, cost, building, level: level + 1 })); });
+  });
+});
+
 app.get('/api/market', (req, res) => {
   db.all(`SELECT * FROM market_lots WHERE (status='active' OR status IS NULL OR status='') ORDER BY created_at DESC`, [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });

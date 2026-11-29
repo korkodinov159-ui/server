@@ -64,8 +64,10 @@ interface GameState {
   regions: Region[]; resources: Resources; dailyTask: { progress: number; target: number; reward: number; claimed: boolean; bonusType: Region['type']; bonusText: string } | null;
   admin: { isAdmin: boolean; addCoins: (amount: number) => Promise<void> };
 
-  loadRegions: () => Promise<void>; buyRegion: (type: Region['type']) => Promise<void>; upgradeRegion: (id: number) => Promise<void>; collectRegions: () => Promise<void>;
-  claimRegionDailyTask: () => Promise<void>;
+  buyRegion: (regionId: string) => Promise<void>; upgradeRegion: (regionId: string, building?: 'production_level' | 'storage_level' | 'fortress_level') => Promise<void>;
+  collectRegions: () => Promise<void>; claimRegionDailyTask: () => Promise<void>;
+
+  loadRegions: () => Promise<void>;
 
 
   buyCoinsForVotes: (coinsAmount: number, votesCost: number) => Promise<void>; openChest: (type: any) => Character | null; claimAdReward: () => Promise<void>;
@@ -393,44 +395,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   const loadRegions = async () => {
-
-    const task = await apiGet<{ progress: number; target: number; reward: number; claimed: boolean; bonusType: Region['type'] }>('/regions/daily-task');
+    const [regionData, task] = await Promise.all([apiGet<Region[]>('/world-regions'), apiGet<{ progress: number; target: number; reward: number; claimed: boolean; bonusType: Region['type'] }>('/regions/daily-task')]);
     const bonusText: Record<Region['type'], string> = { farm: 'Сегодня фермы дают ×2 еды', lumber: 'Сегодня леса дают ×2 древесины', mine: 'Сегодня шахты дают ×2 руды', port: 'Сегодня порты дают ×2 монет' };
-    setDailyTask({ ...task, bonusText: bonusText[task.bonusType] });
-
-    const [regionData, resourceData] = await Promise.all([apiGet<Region[]>('/regions'), apiGet<Resources>('/resources')]);
-    setRegions(regionData || []); setResources(resourceData || { coins: 0, ore: 0, wood: 0, food: 0 });
+    setRegions(regionData || []); setDailyTask({ ...task, bonusText: bonusText[task.bonusType] });
+    const resourceData = await apiGet<Resources>('/resources'); setResources(resourceData || { coins: 0, ore: 0, wood: 0, food: 0 });
   };
   const claimRegionDailyTask = async () => {
     try { await apiPost('/regions/daily-task/claim'); await loadRegions(); setDailyTask((prev) => prev ? { ...prev, claimed: true } : prev); notify('Задание выполнено', '+50 000 💰', 'success'); }
     catch (error) { notify('Награда недоступна', error instanceof Error ? error.message : 'Соберите ресурсы 3 раза', 'info'); }
   };
-  const buyRegion = async (type: Region['type']) => {
-    try {
-      await apiPost('/regions/buy', { type });
-      await loadRegions();
-      notify('Регион захвачен', 'Новый источник дохода добавлен', 'success');
-    } catch (error) {
-      notify('Не удалось захватить регион', error instanceof Error ? error.message : 'Попробуйте ещё раз', 'error');
-    }
+
+  const buyRegion = async (regionId: string) => {
+    try { await apiPost('/world-regions/claim', { regionId }); await loadRegions(); notify('Регион захвачен', 'Теперь он принадлежит вам', 'success'); }
+    catch (error) { notify('Не удалось захватить регион', error instanceof Error ? error.message : 'Попробуйте ещё раз', 'error'); }
   };
-  const upgradeRegion = async (id: number) => {
-    try {
-      await apiPost('/regions/upgrade', { regionId: id });
-      await loadRegions();
-      notify('Регион улучшен', 'Доходность увеличена', 'success');
-    } catch (error) {
-      notify('Не удалось улучшить регион', error instanceof Error ? error.message : 'Попробуйте ещё раз', 'error');
-    }
+  const upgradeRegion = async (regionId: string, building: 'production_level' | 'storage_level' | 'fortress_level' = 'production_level') => {
+    try { await apiPost('/world-regions/upgrade', { regionId, building }); await loadRegions(); notify('Здание улучшено', 'Регион стал сильнее', 'success'); }
+    catch (error) { notify('Не удалось улучшить здание', error instanceof Error ? error.message : 'Попробуйте ещё раз', 'error'); }
   };
   const collectRegions = async () => {
-    try {
-      const data = await apiPost<{ income: Resources }>('/regions/collect');
-      await loadRegions();
-      notify('Ресурсы собраны', `+${data.income.ore} руды · +${data.income.wood} дерева · +${data.income.food} еды`, 'success');
-    } catch (error) {
-      notify('Не удалось собрать ресурсы', error instanceof Error ? error.message : 'Попробуйте ещё раз', 'error');
-    }
+    try { const data = await apiPost<{ income: Resources }>('/world-regions/collect'); await loadRegions(); notify('Ресурсы собраны', `+${data.income.ore} руды · +${data.income.wood} дерева · +${data.income.food} еды`, 'success'); }
+    catch (error) { notify('Не удалось собрать ресурсы', error instanceof Error ? error.message : 'Попробуйте ещё раз', 'error'); }
   };
 
 

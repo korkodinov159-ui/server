@@ -2,62 +2,29 @@ import type React from 'react';
 import { Panel, PanelHeader, Div } from '@vkontakte/vkui';
 import { useState } from 'react';
 import { useGame } from '../store/gameStore';
-import type { Region } from '../types';
 
-const REGION_ZONES: Array<{ type: Region['type']; emoji: string; name: string; description: string; position: React.CSSProperties }> = [
-  { type: 'mine', emoji: '⛏️', name: 'Шахты', description: 'Добыча руды', position: { left: '2%', top: '2%', width: '47%', height: '29%' } },
-  { type: 'lumber', emoji: '🌲', name: 'Лес', description: 'Добыча древесины', position: { left: '2%', top: '29%', width: '47%', height: '29%' } },
-  { type: 'farm', emoji: '🌾', name: 'Поля', description: 'Производство еды', position: { left: '49%', top: '27%', width: '49%', height: '29%' } },
-  { type: 'port', emoji: '⚓', name: 'Порт', description: 'Торговля и ресурсы', position: { left: '49%', top: '48%', width: '49%', height: '30%' } },
+const WORLD_POSITIONS: React.CSSProperties[] = [
+  { left: '8%', top: '8%' }, { left: '54%', top: '7%' }, { left: '28%', top: '20%' }, { left: '70%', top: '22%' },
+  { left: '5%', top: '36%' }, { left: '42%', top: '35%' }, { left: '76%', top: '40%' }, { left: '20%', top: '52%' },
+  { left: '55%', top: '53%' }, { left: '8%', top: '70%' }, { left: '42%', top: '72%' }, { left: '72%', top: '72%' },
 ];
-
-const REGION_PURCHASE_COSTS: Record<Region['type'], number> = {
-  farm: 180_000,
-  lumber: 250_000,
-  mine: 300_000,
-  port: 500_000,
-};
+const BUILDINGS = [['production_level', 'Производство'], ['storage_level', 'Склад'], ['fortress_level', 'Крепость']] as const;
 
 export function Regions() {
   const { regions, resources, dailyTask, claimRegionDailyTask, buyRegion, upgradeRegion, collectRegions } = useGame();
-  const [selectedType, setSelectedType] = useState<Region['type'] | null>(null);
-  const selectedZone = REGION_ZONES.find((zone) => zone.type === selectedType);
-  const selectedRegion = regions.find((region) => region.type === selectedType);
-
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = regions.find((region) => region.id === selectedId);
   return (
     <Panel id="regions" className="custom-app-bg">
-      <PanelHeader style={{ background: 'transparent' }}>Регионы</PanelHeader>
+      <PanelHeader style={{ background: 'transparent' }}>Мировая карта</PanelHeader>
       <Div className="page-shell page-content regions-page">
-        <div className="glass-panel region-resources" aria-label="Ресурсы">
-          <b>💰 {resources.coins.toLocaleString('ru-RU')}</b><b>⛏️ {resources.ore}</b><b>🪵 {resources.wood}</b><b>🍞 {resources.food}</b>
-        </div>
+        <div className="glass-panel region-resources" aria-label="Ресурсы"><b>💰 {resources.coins.toLocaleString('ru-RU')}</b><b>⛏️ {resources.ore}</b><b>🪵 {resources.wood}</b><b>🍞 {resources.food}</b></div>
+        {dailyTask && <div className="glass-panel region-daily-task"><strong>🎯 Задание дня</strong><p>Соберите ресурсы: {dailyTask.progress}/{dailyTask.target}</p><p className="text-sub">{dailyTask.bonusText}</p><button className="btn-primary" onClick={() => void claimRegionDailyTask()} disabled={dailyTask.progress < dailyTask.target || dailyTask.claimed}>{dailyTask.claimed ? 'Награда получена' : `Забрать · ${dailyTask.reward.toLocaleString('ru-RU')} 💰`}</button></div>}
         <button className="btn-primary" onClick={() => void collectRegions()}>Собрать ресурсы</button>
-        <div className="regions-map" role="group" aria-label="Карта регионов">
-          <div className="regions-map-hint">Нажмите на область, чтобы открыть регион</div>
-        {dailyTask && <div className="glass-panel region-daily-task">
-          <strong>🎯 Задание дня</strong>
-          <p>Соберите ресурсы 3 раза: {dailyTask.progress}/{dailyTask.target}</p>
-          <p className="text-sub">{dailyTask.bonusText}</p>
-          <button className="btn-primary" onClick={() => void claimRegionDailyTask()} disabled={dailyTask.progress < dailyTask.target || dailyTask.claimed}>
-            {dailyTask.claimed ? 'Награда получена' : `Забрать награду · ${dailyTask.reward.toLocaleString('ru-RU')} 💰`}
-          </button>
-        </div>}
-
-          {REGION_ZONES.map((zone) => {
-            const region = regions.find((item) => item.type === zone.type);
-            return <button key={zone.type} type="button" className={`region-zone ${region ? 'region-zone-owned' : ''}`} style={zone.position} onClick={() => setSelectedType(zone.type)} aria-label={`${zone.name}. ${region ? `Уровень ${region.level}` : 'Не захвачен'}`}>
-              <span className="region-zone-label">{zone.emoji} {zone.name}</span>{region && <span className="region-zone-level">Ур. {region.level}</span>}
-            </button>;
-          })}
-        </div>
-        {selectedZone && <div className="region-dialog-backdrop" role="presentation" onClick={() => setSelectedType(null)}>
-          <section className="region-dialog glass-panel" role="dialog" aria-modal="true" aria-labelledby="region-dialog-title" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="region-dialog-close" onClick={() => setSelectedType(null)} aria-label="Закрыть">×</button>
-            <div className="region-dialog-icon">{selectedZone.emoji}</div><h2 id="region-dialog-title">{selectedZone.name}</h2><p className="text-sub">{selectedZone.description}</p>
-            {selectedRegion ? <><div className="region-stats"><span>Уровень <strong>{selectedRegion.level}/10</strong></span><span>Доход <strong>{Math.floor(selectedRegion.rate)} в час</strong></span></div><button className="btn-primary" onClick={() => void upgradeRegion(selectedRegion.id)} disabled={selectedRegion.level >= 10}>{selectedRegion.level >= 10 ? 'Максимальный уровень' : `Улучшить · ${Math.floor(selectedRegion.meta.cost * Math.pow(1.8, selectedRegion.level)).toLocaleString('ru-RU')} 💰`}</button></> : <><p>Этот регион ещё не захвачен. Купите его, чтобы начать добычу ресурсов.</p><p className="text-sub"><strong>Цена захвата: {REGION_PURCHASE_COSTS[selectedZone.type].toLocaleString('ru-RU')} 💰</strong></p><button className="btn-primary" onClick={() => void buyRegion(selectedZone.type)}>Захватить за {REGION_PURCHASE_COSTS[selectedZone.type].toLocaleString('ru-RU')} 💰</button></>}
-          </section>
-        </div>}
+        <div className="regions-map" role="group" aria-label="Общая карта регионов"><div className="regions-map-hint">12 регионов · свободные можно захватить</div>{regions.map((region, index) => <button key={region.id} type="button" className={`region-zone ${region.isMine ? 'region-zone-owned' : ''}`} style={WORLD_POSITIONS[index] || {}} onClick={() => setSelectedId(String(region.id))} aria-label={`${region.name}. ${region.owner_vk_id ? 'Занят' : 'Свободен'}`}><span className="region-zone-label">{region.emoji} {region.name}</span><span className="region-zone-level">{region.owner_vk_id ? `Ур. ${region.level}` : `Свободен · ${region.cost.toLocaleString('ru-RU')} 💰`}</span></button>)}</div>
+        {selected && <div className="region-dialog-backdrop" role="presentation" onClick={() => setSelectedId(null)}><section className="region-dialog glass-panel" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}><button type="button" className="region-dialog-close" onClick={() => setSelectedId(null)} aria-label="Закрыть">×</button><div className="region-dialog-icon">{selected.emoji}</div><h2>{selected.name}</h2><p className="text-sub">{selected.isBonus ? '🔥 Бонус дня: доход ×2' : 'Общий регион мира'}</p><div className="region-stats"><span>Доход<strong>{selected.rate}/ч</strong></span><span>Защита<strong>{selected.defense}</strong></span><span>Владелец<strong>{selected.owner_vk_id ? (selected.isMine ? 'Вы' : 'Игрок') : 'Свободен'}</strong></span><span>Уровень<strong>{selected.level}</strong></span></div>{!selected.owner_vk_id ? <button className="btn-primary" onClick={() => void buyRegion(String(selected.id))}>Захватить за {selected.cost.toLocaleString('ru-RU')} 💰</button> : selected.isMine ? <div>{BUILDINGS.map(([building, label]) => <button key={building} className="btn-primary" onClick={() => void upgradeRegion(String(selected.id), building)} style={{ marginTop: 8 }}>{label} · ур. {selected[building] || 1}</button>)}</div> : <p>Регион занят другим игроком.</p>}</section></div>}
       </Div>
     </Panel>
   );
 }
+
