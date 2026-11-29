@@ -61,10 +61,12 @@ interface GameState {
   buyoutSelf: () => Promise<void>; releaseCharacter: (charId: string) => void; upgradeCharacter: (charId: string) => void;
   createClan: (name: string, vkGroupId: string) => Promise<void>; joinClan: (clanId: string) => Promise<void>; claimIncome: () => Promise<void>;
   buyLimitCoins: () => void; buyLimitVotes: () => void; buyBoost: (type: any) => void; buyFrame: (frame: any) => Promise<void>;
-  regions: Region[]; resources: Resources;
+  regions: Region[]; resources: Resources; dailyTask: { progress: number; target: number; reward: number; claimed: boolean; bonusType: Region['type']; bonusText: string } | null;
   admin: { isAdmin: boolean; addCoins: (amount: number) => Promise<void> };
 
   loadRegions: () => Promise<void>; buyRegion: (type: Region['type']) => Promise<void>; upgradeRegion: (id: number) => Promise<void>; collectRegions: () => Promise<void>;
+  claimRegionDailyTask: () => Promise<void>;
+
 
   buyCoinsForVotes: (coinsAmount: number, votesCost: number) => Promise<void>; openChest: (type: any) => Character | null; claimAdReward: () => Promise<void>;
   incomePerHour: number; effectiveIncomePerHour: number; clanBonusPercent: number; uncollectedCoins: number; displayCoins: number;
@@ -92,6 +94,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [adCooldownEnd, setAdCooldownEnd] = useState(0);
   const [regions, setRegions] = useState<Region[]>([]);
   const [resources, setResources] = useState<Resources>({ coins: 0, ore: 0, wood: 0, food: 0 });
+  const [dailyTask, setDailyTask] = useState<GameState['dailyTask']>(null);
+
 
   const [adminStatus, setAdminStatus] = useState(false);
 
@@ -390,8 +394,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   const loadRegions = async () => {
 
+    const task = await apiGet<{ progress: number; target: number; reward: number; claimed: boolean; bonusType: Region['type'] }>('/regions/daily-task');
+    const bonusText: Record<Region['type'], string> = { farm: 'Сегодня фермы дают ×2 еды', lumber: 'Сегодня леса дают ×2 древесины', mine: 'Сегодня шахты дают ×2 руды', port: 'Сегодня порты дают ×2 монет' };
+    setDailyTask({ ...task, bonusText: bonusText[task.bonusType] });
+
     const [regionData, resourceData] = await Promise.all([apiGet<Region[]>('/regions'), apiGet<Resources>('/resources')]);
     setRegions(regionData || []); setResources(resourceData || { coins: 0, ore: 0, wood: 0, food: 0 });
+  };
+  const claimRegionDailyTask = async () => {
+    try { await apiPost('/regions/daily-task/claim'); await loadRegions(); setDailyTask((prev) => prev ? { ...prev, claimed: true } : prev); notify('Задание выполнено', '+50 000 💰', 'success'); }
+    catch (error) { notify('Награда недоступна', error instanceof Error ? error.message : 'Соберите ресурсы 3 раза', 'info'); }
   };
   const buyRegion = async (type: Region['type']) => {
     try {
@@ -524,7 +536,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <Ctx.Provider value={{
       player, lots, clans,
-      regions, resources, loadRegions, buyRegion, upgradeRegion, collectRegions,
+      regions, resources, dailyTask, claimRegionDailyTask, loadRegions, buyRegion, upgradeRegion, collectRegions,
       admin: { isAdmin: adminStatus, addCoins: addAdminCoins },
 
       buyLot, sellCharacter, giveAwayCharacter, buyoutSelf, releaseCharacter, upgradeCharacter,

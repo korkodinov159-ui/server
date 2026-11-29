@@ -18,10 +18,8 @@ const REGION_PURCHASE_COSTS: Record<Region['type'], number> = {
   port: 500_000,
 };
 
-
-
 export function Regions() {
-  const { regions, resources, buyRegion, upgradeRegion, collectRegions } = useGame();
+  const { regions, resources, dailyTask, claimRegionDailyTask, buyRegion, upgradeRegion, collectRegions } = useGame();
   const [selectedType, setSelectedType] = useState<Region['type'] | null>(null);
   const selectedZone = REGION_ZONES.find((zone) => zone.type === selectedType);
   const selectedRegion = regions.find((region) => region.type === selectedType);
@@ -36,6 +34,15 @@ export function Regions() {
         <button className="btn-primary" onClick={() => void collectRegions()}>Собрать ресурсы</button>
         <div className="regions-map" role="group" aria-label="Карта регионов">
           <div className="regions-map-hint">Нажмите на область, чтобы открыть регион</div>
+        {dailyTask && <div className="glass-panel region-daily-task">
+          <strong>🎯 Задание дня</strong>
+          <p>Соберите ресурсы 3 раза: {dailyTask.progress}/{dailyTask.target}</p>
+          <p className="text-sub">{dailyTask.bonusText}</p>
+          <button className="btn-primary" onClick={() => void claimRegionDailyTask()} disabled={dailyTask.progress < dailyTask.target || dailyTask.claimed}>
+            {dailyTask.claimed ? 'Награда получена' : `Забрать награду · ${dailyTask.reward.toLocaleString('ru-RU')} 💰`}
+          </button>
+        </div>}
+
           {REGION_ZONES.map((zone) => {
             const region = regions.find((item) => item.type === zone.type);
             return <button key={zone.type} type="button" className={`region-zone ${region ? 'region-zone-owned' : ''}`} style={zone.position} onClick={() => setSelectedType(zone.type)} aria-label={`${zone.name}. ${region ? `Уровень ${region.level}` : 'Не захвачен'}`}>

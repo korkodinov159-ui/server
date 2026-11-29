@@ -327,6 +327,37 @@ app.get('/api/player/:vkId', (req, res) => {
   UNIQUE(owner_vk_id, type, id)
 )`);
 
+const DAILY_REGION_TYPES = ['farm', 'lumber', 'mine', 'port'];
+const dailyRegionType = () => DAILY_REGION_TYPES[Math.floor(Date.now() / 86400000) % DAILY_REGION_TYPES.length];
+db.run(`CREATE TABLE IF NOT EXISTS region_daily_tasks (
+  vk_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  collects INTEGER DEFAULT 0,
+  claimed INTEGER DEFAULT 0,
+  PRIMARY KEY (vk_id, day)
+)`);
+
+app.get('/api/regions/daily-task', (req, res) => {
+  const vkId = econUser(req, res); const day = new Date().toISOString().slice(0, 10); const bonusType = dailyRegionType();
+  db.run(`INSERT OR IGNORE INTO region_daily_tasks (vk_id, day) VALUES (?, ?)`, [vkId, day], () => {
+    db.get(`SELECT collects, claimed FROM region_daily_tasks WHERE vk_id=? AND day=?`, [vkId, day], (err, row) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ progress: Math.min(3, Number(row?.collects || 0)), target: 3, reward: 50000, claimed: Boolean(row?.claimed), bonusType });
+    });
+  });
+});
+
+app.post('/api/regions/daily-task/claim', (req, res) => {
+  const vkId = econUser(req, res); const day = new Date().toISOString().slice(0, 10);
+  db.get(`SELECT collects, claimed FROM region_daily_tasks WHERE vk_id=? AND day=?`, [vkId, day], (err, task) => {
+    if (err || !task) return res.status(400).json({ error: 'Задание ещё не начато' });
+    if (task.claimed) return res.status(400).json({ error: 'Награда уже получена' });
+    if (Number(task.collects) < 3) return res.status(400).json({ error: 'Сначала соберите ресурсы 3 раза' });
+    db.serialize(() => { db.run('BEGIN IMMEDIATE TRANSACTION'); db.run(`UPDATE region_daily_tasks SET claimed=1 WHERE vk_id=? AND day=?`, [vkId, day]); db.run(`UPDATE players SET coins=coins+50000 WHERE vk_id=?`, [vkId], (updateErr) => updateErr ? db.run('ROLLBACK', () => res.status(500).json({ error: updateErr.message })) : db.run('COMMIT', () => res.json({ success: true, reward: 50000 }))); });
+  });
+});
+
+
 const REGION_TYPES = {
   lumber: { name: 'Лесопилка', emoji: '🌲', resource: 'wood', baseRate: 12, cost: 250000 },
   mine: { name: 'Шахта', emoji: '⛏️', resource: 'ore', baseRate: 10, cost: 300000 },
@@ -383,12 +414,16 @@ app.post('/api/regions/collect', (req, res) => {
     const income = { coins: 0, ore: 0, wood: 0, food: 0 };
     for (const region of regions || []) {
       const hours = Math.max(0, now - Number(region.last_collected_at || now)) / 3600000;
-      const amount = Math.floor(hours * regionRate(region));
+      const bonus = region.type === dailyRegionType() ? 2 : 1;
+      const amount = Math.floor(hours * regionRate(region) * bonus);
       const key = REGION_TYPES[region.type]?.resource;
       if (key) income[key] += amount;
     }
+    const today = new Date(now).toISOString().slice(0, 10);
+    db.run(`INSERT OR IGNORE INTO region_daily_tasks (vk_id, day) VALUES (?, ?)`, [vkId, today], () => db.run(`UPDATE region_daily_tasks SET collects=MIN(3, collects+1) WHERE vk_id=? AND day=?`, [vkId, today]));
     const tax = (regions?.length || 0) > 5 ? 0.1 : 0;
     const coins = Math.floor(income.coins * (1 - tax));
+
     db.serialize(() => {
       db.run('BEGIN IMMEDIATE TRANSACTION');
       db.run(`UPDATE players SET coins=coins+?, ore=ore+?, wood=wood+?, food=food+? WHERE vk_id=?`, [coins, income.ore, income.wood, income.food, vkId]);
