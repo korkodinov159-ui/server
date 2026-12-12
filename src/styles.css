@@ -970,20 +970,13 @@ html, body {
 @media (min-width: 600px) { .custom-tabbar { left: 50%; right: auto; width: min(100%, 520px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } }
 @media (prefers-reduced-motion: reduce) { .tab-item { transition: none; } }
 
-/* Unified game screens: market, shop, auction and character details */
+/* Unified game screens: market, shop and character details */
 .page-shell { width: 100%; max-width: 720px; margin: 0 auto; box-sizing: border-box; }
 .page-shell > div:first-child { margin-top: 4px; }
-.market-page .glass-panel, .shop-page .glass-panel, .auction-page > div > div { border-color: rgba(255,255,255,.09); box-shadow: 0 10px 28px rgba(0,0,0,.22); }
-.market-page .glass-panel:hover, .shop-page .glass-panel:hover { border-color: rgba(126,153,255,.34); transform: translateY(-1px); }
+.market-page .glass-panel, .shop-page .glass-panel, .market-page .glass-panel:hover, .shop-page .glass-panel:hover { border-color: rgba(126,153,255,.34); transform: translateY(-1px); }
 .market-page .glass-panel, .shop-page .glass-panel { transition: border-color 160ms ease, transform 160ms ease, background-color 160ms ease; }
 .market-page input, .market-page .custom-input { min-height: 44px; box-sizing: border-box; }
-.market-page button, .shop-page button, .auction-page button { min-height: 44px; }
-.shop-page [role="tab"], .shop-page > div > div:nth-child(2) > div { min-height: 44px; }
-.auction-page { --auction-accent: #a9b9ff; }
-.auction-page > div:first-child { border-radius: 24px !important; box-shadow: 0 14px 36px rgba(60,80,180,.18); }
-.auction-page button { border: 1px solid rgba(255,255,255,.1); transition: transform 160ms ease, border-color 160ms ease, filter 160ms ease; }
-.auction-page button:hover { filter: brightness(1.12); border-color: rgba(169,185,255,.5); }
-.auction-page button:focus-visible, .market-page button:focus-visible, .shop-page button:focus-visible { outline: 3px solid rgba(126,153,255,.9); outline-offset: 2px; }
+.market-page button, .shop-page button, .shop-page [role="tab"], .shop-page > div > div:nth-child(2) > div { min-height: 44px; }
 @media (max-width: 420px) {
   .page-shell { padding-left: 12px !important; padding-right: 12px !important; }
   .market-page .glass-panel { padding: 12px !important; }
@@ -1134,8 +1127,7 @@ body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index
 .tab-icon { font-size:18px; margin-bottom:1px; }
 
 .tab-item.active { color:var(--ce-text)!important; background:rgba(110,136,255,.18); box-shadow:inset 0 0 0 1px rgba(110,136,255,.28); }
-.market-hero,.auction-page > div:first-child,.ranking-page > div:first-child { padding:20px!important; border-radius:var(--ce-radius-lg)!important; background:linear-gradient(135deg,rgba(39,56,104,.74),rgba(15,23,45,.9))!important; border:1px solid var(--ce-border)!important; box-shadow:var(--ce-shadow); }
-.season-progress,.profile-progress { background:rgba(4,8,18,.72)!important; border-radius:999px!important; }
+.market-hero,.season-progress,.profile-progress { background:rgba(4,8,18,.72)!important; border-radius:999px!important; }
 .season-progress-fill,.profile-progress span { background:linear-gradient(90deg,var(--ce-cyan),var(--ce-primary))!important; border-radius:inherit; }
 .chest-modal-overlay { background:rgba(3,6,14,.78)!important; backdrop-filter:blur(20px); }
 .toast-viewport { top:max(16px,env(safe-area-inset-top))!important; right:16px!important; left:auto!important; width:min(390px,calc(100vw - 32px)); }

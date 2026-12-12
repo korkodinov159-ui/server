@@ -67,7 +67,7 @@ export function Top({ go, onOpenClan }: { go: (p: string) => void; onOpenClan: (
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [topClans, setTopClans] = useState<TopClan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'players' | 'clans' | 'auction'>('players');
+  const [activeTab, setActiveTab] = useState<'players' | 'clans'>('players');
   const [nowTs, setNowTs] = useState(Date.now());
 
   const seasonEnd = useMemo(() => getSeasonEnd(), []);
@@ -195,9 +195,6 @@ export function Top({ go, onOpenClan }: { go: (p: string) => void; onOpenClan: (
           </div>
           <div style={tabStyle(activeTab === 'clans')} onClick={() => setActiveTab('clans')}>
             Кланы
-          </div>
-          <div style={tabStyle(activeTab === 'auction')} onClick={() => setActiveTab('auction')}>
-            Аукцион
           </div>
         </div>
 
@@ -361,15 +358,6 @@ export function Top({ go, onOpenClan }: { go: (p: string) => void; onOpenClan: (
               Создать клан
             </button>
           </>
-        )}
-
-        {activeTab === 'auction' && (
-          <div style={{ textAlign: 'center', marginTop: 30 }}>
-            <div style={{ fontSize: 48 }}>🔨</div>
-            <div className="text-value" style={{ fontSize: 20, marginTop: 10 }}>Великий аукцион</div>
-            <div className="text-sub" style={{ marginTop: 8 }}>Откройте вкладку «Аукцион», чтобы участвовать в торгах.</div>
-            <button className="btn-primary" style={{ marginTop: 18 }} onClick={() => go('auction')}>Перейти к торгам</button>
-          </div>
         )}
       </Div>
     </Panel>

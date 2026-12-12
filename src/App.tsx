@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { AppRoot, ConfigProvider, AdaptivityProvider } from '@vkontakte/vkui';
 import '@vkontakte/vkui/dist/vkui.css';
 import './styles.css';
@@ -14,7 +14,6 @@ import { EventBanner } from './components/EventBanner';
 import { Market } from './panels/Market';
 import { Profile } from './panels/Profile';
 import { Top } from './panels/Top';
-import { Auction } from './panels/Auction';
 import { Shop } from './panels/Shop';
 
 import { Regions } from './panels/Regions';
@@ -23,7 +22,7 @@ import { Regions } from './panels/Regions';
 import { ClanDetails } from './panels/ClanDetails';
 import { Clan } from './panels/Clan';
 
-import { Icon24SartOutline, Icon24Market, Icon24CupOutline, Icon24User, Icon24CubeBoxOutline, Icon24LocationMapOutline } from '@vkontakte/icons';
+import { Icon24SartOutline, Icon24Market, Icon24CupOutline, Icon24User, Icon24LocationMapOutline } from '@vkontakte/icons';
 
 // РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РїРѕРєР°Р· РµР¶РµРґРЅРµРІРЅРѕР№ РЅР°РіСЂР°РґС‹ РїСЂРё Р·Р°С…РѕРґРµ
 function DailyAutoOpener() {
@@ -67,7 +66,6 @@ export function App() {
               {activePanel === 'clan_details' && selectedClanId && (
                 <ClanDetails clanId={selectedClanId} go={setActivePanel} />
               )}
-              {activePanel === 'auction' && <Auction />}
               {activePanel === 'regions' && <Regions />}
 
               {activePanel === 'shop' && <Shop />}
@@ -81,7 +79,6 @@ export function App() {
               <nav className="custom-tabbar" aria-label="Основная навигация">
                 <button type="button" className={`tab-item ${activePanel === 'profile' ? 'active' : ''}`} onClick={() => setActivePanel('profile')}><span className="tab-icon" aria-hidden="true"><Icon24User /></span><span>Профиль</span></button>
                 <button type="button" className={`tab-item ${activePanel === 'top' || activePanel === 'clan_details' || activePanel === 'clan' ? 'active' : ''}`} onClick={() => setActivePanel('top')}><span className="tab-icon" aria-hidden="true"><Icon24CupOutline /></span><span>Рейтинг</span></button>
-                <button type="button" className={`tab-item ${activePanel === 'auction' ? 'active' : ''}`} onClick={() => setActivePanel('auction')}><span className="tab-icon" aria-hidden="true"><Icon24CubeBoxOutline /></span><span>Аукцион</span></button>
                 <button type="button" className={`tab-item ${activePanel === 'regions' ? 'active' : ''}`} onClick={() => setActivePanel('regions')}><span className="tab-icon" aria-hidden="true"><Icon24LocationMapOutline /></span><span>Регионы</span></button>
 
                 <button type="button" className={`tab-item ${activePanel === 'market' ? 'active' : ''}`} onClick={() => setActivePanel('market')}><span className="tab-icon" aria-hidden="true"><Icon24SartOutline /></span><span>Рынок</span></button>
