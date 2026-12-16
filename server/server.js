@@ -96,6 +96,22 @@ db.serialize(() => {
   db.run(`ALTER TABLE players ADD COLUMN workers_bought INTEGER DEFAULT 0`, () => {});
   db.run(`ALTER TABLE players ADD COLUMN income_collects INTEGER DEFAULT 0`, () => {});
   db.run(`ALTER TABLE players ADD COLUMN last_income_collect_at INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN referrer_vk_id TEXT DEFAULT NULL`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN owned_by_vk_id TEXT DEFAULT NULL`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN has_shield INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN is_donut_patron INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN premium INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN has_whip INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN has_umbrella INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN avatar_frame TEXT DEFAULT 'none'`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN ad_income_buff_expires_at INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN ad_views_today INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN ad_views_day TEXT DEFAULT ''`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN last_story_share_at INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN career_level INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN clan_role TEXT DEFAULT 'member'`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN clan_joined_at INTEGER DEFAULT 0`, () => {});
+
 
 
 
