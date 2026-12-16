@@ -343,6 +343,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await apiPost<{ collected: number; coins: number }>('/collect');
       setPlayer((prev) => ({ ...prev, coins: data.coins, totalEarned: (prev.totalEarned || 0) + data.collected, lastCollectAt: Date.now(), adIncomeBuffExpiresAt: 0 }));
+      void loadProgression().catch(() => {});
       if (data.collected > 0) notify('Собрано', `+${data.collected.toLocaleString()} 💰`, 'success');
     } catch (e: any) { notify('Ошибка', e.message || 'Не удалось собрать', 'error'); }
   };
@@ -354,6 +355,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await apiPost<{ character: Character; paid: number }>('/character/buy', { lotId });
       setPlayer((prev) => ({ ...prev, coins: prev.coins - data.paid, characters: [...prev.characters, data.character] }));
+      void loadProgression().catch(() => {});
       setLots((prev) => prev.filter((l) => l.id !== lotId));
       const newCount = buyCount + 1;
       if (newCount >= 100) { setBuyCount(0); setBuyCooldownEnd(Date.now() + 30_000); } else setBuyCount(newCount);
