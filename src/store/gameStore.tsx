@@ -185,7 +185,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try { setProgression(await apiGet<Progression>('/progression')); } catch (error) { console.error('Ошибка загрузки заданий', error); }
 
         console.error("Ошибка загрузки профиля", e);
-        notify('Ошибка', 'Не удалось загрузить профиль', 'error');
+        notify('Ошибка', e instanceof Error ? e.message : 'Не удалось загрузить профиль', 'error');
       }
     };
     initGame();
