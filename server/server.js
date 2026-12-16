@@ -116,6 +116,15 @@ db.serialize(() => {
 
 
 
+  db.run(`CREATE TABLE IF NOT EXISTS market_lots (
+    id TEXT PRIMARY KEY,
+    seller_vk_id TEXT NOT NULL,
+    character TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    status TEXT DEFAULT 'active'
+  )`);
+  db.run(`ALTER TABLE market_lots ADD COLUMN status TEXT DEFAULT 'active'`, () => {});
+
   db.run(`
     CREATE TABLE IF NOT EXISTS clans (
       id TEXT PRIMARY KEY,
