@@ -188,12 +188,12 @@ export function Profile({ go }: { go: (p: string) => void }) {
             <div className="glass-panel" style={{ flex: 1, flexDirection: 'column', padding: 12, textAlign: 'center', border: '1px solid #5a7af5', cursor: 'pointer' }} onClick={() => { const p = openChest('gold'); if (p) setChestPrize(p); }}>
               <div style={{ fontSize: 32, marginBottom: 4 }}><Icon24CubeBoxOutline /></div>
               <div className="text-value" style={{ fontSize: 14 }}>Золотой</div>
-              <div className="text-sub" style={{ fontSize: 11, color: '#5a7af5', marginTop: 4 }}>50 🗳️</div>
+              <div className="text-sub" style={{ fontSize: 11, color: '#5a7af5', marginTop: 4 }}>50 × 450 000 💰</div>
             </div>
             <div className="glass-panel" style={{ flex: 1, flexDirection: 'column', padding: 12, textAlign: 'center', border: '1px solid #ef4444', cursor: 'pointer' }} onClick={() => { const p = openChest('imperial'); if (p) setChestPrize(p); }}>
               <div style={{ fontSize: 32, marginBottom: 4 }}><Icon24CubeBoxOutline /></div>
               <div className="text-value" style={{ fontSize: 14 }}>Империя</div>
-              <div className="text-sub" style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>500 🗳️</div>
+              <div className="text-sub" style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>500 × 450 000 💰</div>
             </div>
           </div>
         </div>

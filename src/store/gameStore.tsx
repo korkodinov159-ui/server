@@ -35,13 +35,6 @@ export const STORY_SHARE_REWARD = 600000;
 export const STORY_COOLDOWN_MS = 60 * 60 * 1000;
 export const MAX_MARKET_LOTS = 15000;
 
-const VK_STORE_PRODUCTS: Record<number, string> = { 1: 'coins_450000', 7: 'coins_3245000', 20: 'coins_9900000', 50: 'coins_25200000', 100: 'coins_54000000', 500: 'coins_360000000', 1000: 'coins_900000000' };
-const VK_FRAME_PRODUCTS: Record<'gold' | 'neon' | 'flame', { productId: string; price: number; name: string }> = {
-  gold: { productId: 'frame_gold', price: 20, name: 'Золотая рамка' },
-  neon: { productId: 'frame_neon', price: 40, name: 'Неоновая рамка' },
-  flame: { productId: 'frame_flame', price: 50, name: 'Огненная рамка' },
-};
-
 const DAILY_RESET_HOURS = 48;
 
 function getTodayKey(): string { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -446,51 +439,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPlayer({ ...player, coins: player.coins - cost, maxCharacters: Math.min(50000, player.maxCharacters + 5000), limitLevel: player.limitLevel + 1 });
     notify('+5000 к лимиту', `-${cost.toLocaleString()} 💰`, 'success');
   };
-  const buyLimitVotes = () => {
-    const cost = 100 * Math.pow(3, player.limitLevel);
-    if (player.maxCharacters >= 50000) { notify('Лимит', 'Достигнут максимум 50 000', 'info'); return; }
-    if (player.votes < cost) { notify('Не хватает', `Нужно ${cost} 🗳️`, 'error'); return; }
-    setPlayer({ ...player, votes: player.votes - cost, maxCharacters: Math.min(50000, player.maxCharacters + 5000), limitLevel: player.limitLevel + 1 });
-    notify('+5000 к лимиту', `-${cost} 🗳️`, 'success');
-  };
-  const buyBoost = (type: 'whip' | 'chains' | 'shield' | 'umbrella' | 'stone') => {
-    if (type === 'stone') { notify('Камень использован', 'На врага!', 'info'); return; }
-    if (type === 'whip' && player.hasWhip) return notify('Уже есть', 'Кнут', 'info');
-    if (type === 'chains' && player.hasChains) return notify('Уже есть', 'Цепи', 'info');
-    if (type === 'shield' && player.hasShield) return notify('Уже есть', 'Щит', 'info');
-    if (type === 'umbrella' && player.hasUmbrella) return notify('Уже есть', 'Зонтик', 'info');
-    if (player.votes < 50) return notify('Не хватает', '50 🗳️', 'error');
-    setPlayer({
-      ...player, votes: player.votes - 50, hasWhip: type === 'whip' ? true : player.hasWhip, hasChains: type === 'chains' ? true : player.hasChains,
-      hasShield: type === 'shield' ? true : player.hasShield, hasUmbrella: type === 'umbrella' ? true : player.hasUmbrella,
-    });
-    notify('Буст куплен', type, 'success');
-  };
-  const buyFrame = async (frame: 'gold' | 'neon' | 'flame') => {
-    const product = VK_FRAME_PRODUCTS[frame];
-    try {
-      const result = await bridge.send('VKWebAppShowOrderBox', { type: 'item', item: product.productId } as any);
-      if (result?.status === 'success') {
-        setPlayer((prev) => ({ ...prev, avatarFrame: frame }));
-        notify('Рамка куплена', `${product.name} · ${product.price} голосов`, 'success');
-      } else {
-        notify('Покупка отменена', '', 'info');
-      }
-    } catch {
-      notify('Ошибка оплаты', 'Попробуйте ещё раз', 'error');
-    }
-  };
-  const buyCoinsForVotes = async (coinsAmount: number, votesCost: number) => {
-    const productId = VK_STORE_PRODUCTS[votesCost];
-    if (!productId) { notify('Товар не настроен', 'VK Store', 'error'); return; }
-    try {
-      const result = await bridge.send('VKWebAppShowOrderBox', { type: 'item', item: productId } as any);
-      if (result?.status === 'success') {
-        setPlayer((prev) => ({ ...prev, coins: prev.coins + coinsAmount, totalEarned: (prev.totalEarned || 0) + coinsAmount }));
-        notify('Куплено', `+${coinsAmount.toLocaleString()} 💰`, 'success');
-      } else notify('Отменено', '', 'info');
-    } catch { notify('Ошибка оплаты', '', 'error'); }
-  };
+  const buyLimitVotes = () => { notify('Недоступно', 'Оплата голосами удалена', 'info'); };
+  const buyBoost = (type: 'whip' | 'chains' | 'shield' | 'umbrella' | 'stone') => { void type; notify('Недоступно', 'Оплата голосами удалена', 'info'); };
+  const buyFrame = async (_frame: 'gold' | 'neon' | 'flame') => { notify('Недоступно', 'Оплата через VK удалена', 'info'); };
+  const buyCoinsForVotes = async (_coinsAmount: number, _votesCost: number) => { notify('Недоступно', 'Оплата голосами удалена', 'info'); };
 
   const openChest = (type: 'common' | 'gold' | 'imperial'): Character | null => {
     if (player.characters.length >= player.maxCharacters) { notify('Лимит', '', 'error'); return null; }
@@ -503,16 +455,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       else newChar = makeChestCharacter(300, 500);
       setPlayer({ ...player, coins: player.coins - 5000, characters: [...player.characters, newChar!] });
     } else if (type === 'gold') {
-      if (player.votes < 50) { notify('Не хватает', '50 🗳️', 'error'); return null; }
+      const cost = 50 * 450000;
+      if (player.coins < cost) { notify('Не хватает', `${cost.toLocaleString()} 💰`, 'error'); return null; }
       const roll = Math.random() * 100;
       if (roll < 50) newChar = makeChestCharacter(200, 300);
       else if (roll < 85) newChar = makeChestCharacter(350, 450);
       else newChar = makeChestCharacter(450, 500);
-      setPlayer({ ...player, votes: player.votes - 50, characters: [...player.characters, newChar!] });
+      setPlayer({ ...player, coins: player.coins - cost, characters: [...player.characters, newChar!] });
     } else if (type === 'imperial') {
-      if (player.votes < 500) { notify('Не хватает', '500 🗳️', 'error'); return null; }
+      const cost = 500 * 450000;
+      if (player.coins < cost) { notify('Не хватает', `${cost.toLocaleString()} 💰`, 'error'); return null; }
       newChar = makeChestCharacter(480, 500);
-      setPlayer({ ...player, votes: player.votes - 500, characters: [...player.characters, newChar] });
+      setPlayer({ ...player, coins: player.coins - cost, characters: [...player.characters, newChar] });
     }
     if (newChar) { newChar.ownerName = player.name; newChar.ownerAvatar = player.avatar; }
     return newChar;
