@@ -135,33 +135,25 @@ db.serialize(() => {
     )
   `);
 
-const ensureSystemMarketLots = () => {
-  db.get(`SELECT COUNT(*) AS count FROM market_lots WHERE seller_vk_id='system' AND (status='active' OR status IS NULL OR status='')`, [], (countErr, row) => {
-    if (countErr) return;
-    const activeCount = Number(row?.count) || 0;
-    const missingCount = Math.max(0, 100 - activeCount);
-    if (missingCount === 0) return;
-
-    const names = ['Екатерина', 'Зоя', 'Алла', 'Елена', 'Мария', 'София', 'Анастасия', 'Виктория'];
-    const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const stmt = db.prepare(`INSERT INTO market_lots (id, seller_vk_id, character, created_at, status) VALUES (?, ?, ?, ?, 'active')`);
-    for (let i = 0; i < missingCount; i += 1) {
-      const income = Math.min(500, Math.max(1, Math.floor(5 * Math.pow(1.3, (activeCount + i) % 18))));
-      const character = {
-        id: `system-character-${batchId}-${i}`,
-        name: names[(activeCount + i) % names.length],
-        avatar: `https://api.dicebear.com/9.x/personas/svg?seed=system-character-${batchId}-${i}`,
-        type: 'bot',
-        rarity: i % 10 === 0 ? 'Rare' : 'Common',
-        level: 1,
-        basePower: income * 10,
-        income,
-        resaleCount: 0,
-        boughtBySelf: false,
-      };
-      stmt.run(`system-lot-${batchId}-${i}`, 'system', JSON.stringify(character), Date.now());
-    }
-    stmt.finalize();
+const ensureSystemMarketLots = (done = () => {}) => {
+  db.run(`CREATE TABLE IF NOT EXISTS market_lots (id TEXT PRIMARY KEY, seller_vk_id TEXT NOT NULL, character TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT DEFAULT 'active')`, () => {
+    db.run(`ALTER TABLE market_lots ADD COLUMN status TEXT DEFAULT 'active'`, () => {
+      db.get(`SELECT COUNT(*) AS count FROM market_lots WHERE seller_vk_id='system' AND (status='active' OR status IS NULL OR status='')`, [], (countErr, row) => {
+        if (countErr) return done(countErr);
+        const activeCount = Number(row?.count) || 0;
+        const missingCount = Math.max(0, 100 - activeCount);
+        if (missingCount === 0) return done(null);
+        const names = ['Екатерина', 'Зоя', 'Алла', 'Елена', 'Мария', 'София', 'Анастасия', 'Виктория'];
+        const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const stmt = db.prepare(`INSERT INTO market_lots (id, seller_vk_id, character, created_at, status) VALUES (?, ?, ?, ?, 'active')`);
+        for (let i = 0; i < missingCount; i += 1) {
+          const income = Math.min(500, Math.max(1, Math.floor(5 * Math.pow(1.3, (activeCount + i) % 18))));
+          const character = { id: `system-character-${batchId}-${i}`, name: names[(activeCount + i) % names.length], avatar: `https://api.dicebear.com/9.x/personas/svg?seed=system-character-${batchId}-${i}`, type: 'bot', rarity: i % 10 === 0 ? 'Rare' : 'Common', level: 1, basePower: income * 10, income, resaleCount: 0, boughtBySelf: false };
+          stmt.run(`system-lot-${batchId}-${i}`, 'system', JSON.stringify(character), Date.now());
+        }
+        stmt.finalize((finalizeErr) => done(finalizeErr || null));
+      });
+    });
   });
 };
 
@@ -429,14 +421,12 @@ app.post('/api/world-regions/upgrade', (req, res) => {
 });
 
 app.get('/api/market', (req, res) => {
-  db.all(`SELECT * FROM market_lots WHERE (status='active' OR status IS NULL OR status='') ORDER BY created_at DESC`, [], (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json((rows || []).map((row) => ({
-      ...row,
-      sellerVkId: String(row.seller_vk_id || ''),
-      sellerName: row.seller_vk_id === 'system' ? 'Система' : row.seller_vk_id,
-      character: JSON.parse(row.character || '{}'),
-    })));
+  ensureSystemMarketLots((setupErr) => {
+    if (setupErr) return res.status(500).json({ error: setupErr.message });
+    db.all(`SELECT * FROM market_lots WHERE (status='active' OR status IS NULL OR status='') ORDER BY created_at DESC`, [], (err, rows) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json((rows || []).map((row) => ({ ...row, sellerVkId: String(row.seller_vk_id || ''), sellerName: row.seller_vk_id === 'system' ? 'Система' : row.seller_vk_id, character: JSON.parse(row.character || '{}') })));
+    });
   });
 });
 
