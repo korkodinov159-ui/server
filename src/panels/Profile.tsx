@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Panel, Div, Avatar, Input } from '@vkontakte/vkui';
-import { Icon24Chart, Icon24Coins, Icon24Fire, Icon24User, Icon24Users, Icon24CubeBoxOutline } from '@vkontakte/icons';
-import { useGame, CAREER_LEVELS } from '../store/gameStore';
+import { Icon24Chart, Icon24Coins, Icon24Fire, Icon24Users } from '@vkontakte/icons';
+import { useGame } from '../store/gameStore';
 import { calcCurrentPrice, calcGiveAwayPayout, calcSellerPayout, isJudgmentDayNow } from '../config';
-import { BonusesModal } from '../components/BonusesModal';
-import { ChestModal } from '../components/ChestModal';
 import { SlaveProfileModal } from '../components/SlaveProfileModal';
 import { Character } from '../types';
 
@@ -17,13 +15,9 @@ const formatMoney = (value: number) => {
   return value.toLocaleString();
 };
 
-const progress = (value: number, target: number) => target === 0 ? 100 : Math.min(100, Math.round((value / target) * 100));
-
 export function Profile({ go }: { go: (p: string) => void }) {
-  const [bonusesOpen, setBonusesOpen] = useState(false);
   const [imperorsPage, setImperorsPage] = useState(0);
   const [search, setSearch] = useState('');
-  const [chestPrize, setChestPrize] = useState<Character | null>(null);
   const [selectedSlave, setSelectedSlave] = useState<Character | null>(null);
 
   const {
@@ -34,9 +28,6 @@ export function Profile({ go }: { go: (p: string) => void }) {
     uncollectedCoins,
     claimIncome,
     dailyStatus,
-    careerStatus,
-    claimCareerReward,
-    openChest,
     buyoutSelf,
     releaseCharacter,
     sellCharacter,
@@ -44,15 +35,6 @@ export function Profile({ go }: { go: (p: string) => void }) {
     admin,
 
   } = useGame();
-
-  const nextCareer = CAREER_LEVELS[player.careerLevel] || null;
-  const careerProgress = nextCareer
-    ? Math.min(
-      progress(player.coins, nextCareer.reqCoins),
-      progress(player.characters.length, nextCareer.reqCharacters),
-      progress(player.totalEarned || 0, nextCareer.reqTotalEarned),
-    )
-    : 100;
 
   const isJD = isJudgmentDayNow();
 
@@ -142,54 +124,11 @@ export function Profile({ go }: { go: (p: string) => void }) {
           </div>
         )}
 
-        {/* КАРЬЕРА */}
-        <section className="profile-card">
-          <div className="profile-card-heading"><span><Icon24User /> Карьера</span><b>{careerStatus.currentLevel} / {CAREER_LEVELS.length}</b></div>
-          <div className="career-title">{nextCareer ? `${nextCareer.emoji} ${nextCareer.title}` : '👑 Максимальный уровень'}</div>
-          <div className="profile-progress"><span style={{ width: `${careerProgress}%` }} /></div>
-          <div className="profile-card-note">
-            {nextCareer ? `Следующий уровень: ${nextCareer.reqCharacters} подданных и ${formatMoney(nextCareer.reqCoins)} монет` : 'Все уровни карьеры открыты'}
-          </div>
-          {nextCareer && <button className="profile-outline-button" type="button" onClick={claimCareerReward} disabled={!careerStatus.canClaim}>{careerStatus.canClaim ? 'Забрать награду' : 'Условия ещё не выполнены'}</button>}
-        </section>
-
-        {/* БОНУСЫ */}
-        <button className="profile-bonuses-button" type="button" onClick={() => setBonusesOpen(true)}>
-          <span className="profile-menu-icon">🎁</span>
-          <span>
-            <b>Бонусы и челленджи</b>
-            <small>Ежедневные награды, карьера и задания</small>
-          </span>
-          <span className="profile-bonuses-arrow">›</span>
-        </button>
-
         {/* БЫСТРЫЕ ССЫЛКИ */}
         <div className="profile-action-grid">
           <button className="profile-menu-card" type="button" onClick={() => go('market')}><span className="profile-menu-icon">♜</span><b>Рынок</b><small>Найти подданных</small></button>
           <button className="profile-menu-card" type="button" onClick={() => go('shop')}><span className="profile-menu-icon">✦</span><b>Улучшения</b><small>{player.votes.toLocaleString()} голосов</small></button>
           <button className="profile-menu-card" type="button" onClick={() => go('top')}><span className="profile-menu-icon">🏆</span><b>Мой рейтинг</b><small>Смотреть таблицу</small></button>
-        </div>
-
-        {/* СУНДУКИ */}
-        <div style={{ marginTop: 16, marginBottom: 12 }}>
-          <div className="text-sub" style={{ letterSpacing: 1, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', marginBottom: 12 }}>Сундуки</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <div className="glass-panel" style={{ flex: 1, flexDirection: 'column', padding: 12, textAlign: 'center', cursor: 'pointer' }} onClick={() => { const p = openChest('common'); if (p) setChestPrize(p); }}>
-              <div style={{ fontSize: 32, marginBottom: 4 }}><Icon24CubeBoxOutline /></div>
-              <div className="text-value" style={{ fontSize: 14 }}>Обычный</div>
-              <div className="text-sub" style={{ fontSize: 11, color: '#fbbf24', marginTop: 4 }}>5 000 <Icon24Coins /></div>
-            </div>
-            <div className="glass-panel" style={{ flex: 1, flexDirection: 'column', padding: 12, textAlign: 'center', border: '1px solid #5a7af5', cursor: 'pointer' }} onClick={() => { const p = openChest('gold'); if (p) setChestPrize(p); }}>
-              <div style={{ fontSize: 32, marginBottom: 4 }}><Icon24CubeBoxOutline /></div>
-              <div className="text-value" style={{ fontSize: 14 }}>Золотой</div>
-              <div className="text-sub" style={{ fontSize: 11, color: '#5a7af5', marginTop: 4 }}>50 × 450 000 💰</div>
-            </div>
-            <div className="glass-panel" style={{ flex: 1, flexDirection: 'column', padding: 12, textAlign: 'center', border: '1px solid #ef4444', cursor: 'pointer' }} onClick={() => { const p = openChest('imperial'); if (p) setChestPrize(p); }}>
-              <div style={{ fontSize: 32, marginBottom: 4 }}><Icon24CubeBoxOutline /></div>
-              <div className="text-value" style={{ fontSize: 14 }}>Империя</div>
-              <div className="text-sub" style={{ fontSize: 11, color: '#ef4444', marginTop: 4 }}>500 × 450 000 💰</div>
-            </div>
-          </div>
         </div>
 
         {/* ПОДДАННЫЕ */}
@@ -276,9 +215,7 @@ export function Profile({ go }: { go: (p: string) => void }) {
         )}
       </Div>
 
-      <BonusesModal open={bonusesOpen} onClose={() => setBonusesOpen(false)} />
-      <ChestModal key={chestPrize ? chestPrize.id : 'empty'} prize={chestPrize} onClose={() => setChestPrize(null)} />
-      
+
       <SlaveProfileModal
         slave={selectedSlave}
         onClose={() => setSelectedSlave(null)}
