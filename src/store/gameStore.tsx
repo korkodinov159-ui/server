@@ -128,7 +128,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const syncResult = await apiPost<any>('/sync', { name: vkName, avatar: vkAvatar, referralCode: urlRef || undefined });
         invitedBy = syncResult.referralAccepted ? urlRef : null;
         const data = syncResult;
-        const serverReferrals = await apiGet<ReferralInfo[]>('/referrals');
+        const serverReferrals = await apiGet<ReferralInfo[]>('/referrals').catch((error) => { console.error('Ошибка загрузки рефералов', error); return []; });
         const newbieBonus = 0;
 
 
@@ -172,11 +172,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
 
-        await loadRegions();
+        void loadRegions().catch((error) => console.error('Ошибка загрузки регионов', error));
 
         if (data.clan_id) {
-          const cData = await apiGet(`/clan/${data.clan_id}`);
-          setClanData(cData);
+          void apiGet(`/clan/${data.clan_id}`).then(setClanData).catch((error) => console.error('Ошибка загрузки клана', error));
         }
 
         if (invitedBy) {
