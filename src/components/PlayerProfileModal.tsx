@@ -34,99 +34,18 @@ export function PlayerProfileModal() {
     }
   };
 
-  const itemStyle = {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    background: '#1a1a21', padding: '16px', borderRadius: '16px',
-    marginBottom: '8px', border: '1px solid rgba(255,255,255,0.05)',
-  };
-  const iconBoxStyle = (bg: string) => ({
-    width: 36, height: 36, borderRadius: 10, background: bg,
-    display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, fontSize: 18,
-  });
-
   return (
-    <div className="chest-modal-overlay" style={{ justifyContent: 'flex-start', paddingTop: '5vh', overflowY: 'auto', zIndex: 10000 }}>
-      <div style={{ width: '100%', maxWidth: 400, paddingBottom: 80 }}>
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <div style={{ display: 'inline-block', padding: 4, borderRadius: '50%', border: '2px solid #5a7af5', boxShadow: '0 0 20px rgba(90,122,245,0.3)' }}>
-            <Avatar size={100} src={selectedPlayer.avatar} />
-          </div>
-          <div className="text-title" style={{ fontSize: 24, marginTop: 12 }}>{selectedPlayer.name}</div>
-        </div>
-
-        <div style={itemStyle}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={iconBoxStyle('#fbbf24')}><span style={{ color: '#000', fontWeight: 'bold' }}>$</span></div>
-            <span className="text-value">Баланс</span>
-          </div>
-          <span className="text-value">{selectedPlayer.coins.toLocaleString()} 💰</span>
-        </div>
-
-        <div style={itemStyle}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={iconBoxStyle('#4ade80')}><span style={{ color: '#000' }}>↗</span></div>
-            <span className="text-value">Приносит</span>
-          </div>
-          <span className="text-value">{selectedPlayer.income.toLocaleString()} 💰 / ч</span>
-        </div>
-
-        <div style={itemStyle}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={iconBoxStyle('#a78bfa')}><span style={{ color: '#000' }}>👥</span></div>
-            <span className="text-value">Подданные</span>
-          </div>
-          <span className="text-value">{selectedPlayer.slaves?.length || 0}</span>
-        </div>
-
-        <div style={itemStyle}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={iconBoxStyle('#ef4444')}><span style={{ color: '#fff' }}>🏠</span></div>
-            <span className="text-value">Клан</span>
-          </div>
-          <span className="text-value" style={{ color: selectedPlayer.clanName ? '#5a7af5' : '#888' }}>
-            {selectedPlayer.clanName || 'Без клана'}
-          </span>
-        </div>
-
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <a href={`https://vk.com/id${selectedPlayer.vk_id}`} target="_blank" rel="noreferrer" style={{ color: '#5a7af5', textDecoration: 'none', fontSize: 14, fontWeight: 600 }}>
-            Открыть в ВК
-          </a>
-        </div>
-
-        <button className="btn-primary" style={{ background: '#5a7af5', marginBottom: 8 }} onClick={handleBuyPlayer} disabled={buying}>
-          {buying ? 'Покупка...' : '💰 Купить этого игрока'}
-        </button>
-
-        <button className="btn-primary" style={{ background: '#2a2a35', color: '#fff', boxShadow: 'none', marginBottom: 8 }} onClick={handleAttack}>
-          🪨 Кинуть камень
-        </button>
-
-        <div style={{ marginTop: 24, marginBottom: 12, display: 'flex', justifyContent: 'space-between' }}>
-          <div className="text-sub" style={{ letterSpacing: 1, fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Подданные</div>
-          <div className="text-sub" style={{ fontSize: 14 }}>{selectedPlayer.slaves?.length || 0} чел.</div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {selectedPlayer.slaves?.slice(0, 10).map((ch: any) => (
-            <div key={ch.id} className="glass-panel" style={{ padding: '12px 16px', borderRadius: 16, marginBottom: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                <Avatar size={40} src={ch.avatar} style={{ border: '2px solid #2a2a35' }} />
-                <div style={{ marginLeft: 12 }}>
-                  <div className="text-value" style={{ fontSize: 15 }}>{ch.name}</div>
-                  <div style={{ color: '#4ade80', fontSize: 13, fontWeight: 600, marginTop: 2 }}>
-                    +{ch.income || 0} 💰 / ч
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <button className="btn-primary" style={{ background: 'transparent', color: '#888', boxShadow: 'none', marginTop: 24 }} onClick={closeProfile}>
-          Закрыть
-        </button>
-      </div>
+    <div className="player-profile-overlay" role="dialog" aria-modal="true" aria-label="Профиль игрока">
+      <section className="player-profile-modal">
+        <header className="player-profile-header"><span>Профиль игрока</span><button type="button" className="player-profile-close" onClick={closeProfile} aria-label="Закрыть">×</button></header>
+        <div className="player-profile-status"><span>🏆 3 место</span><span>● В игре</span></div>
+        <div className="player-profile-identity"><div className="player-profile-avatar"><Avatar size={76} src={selectedPlayer.avatar} /></div><div className="player-profile-level">⚡ 4</div><h2>{selectedPlayer.name}</h2></div>
+        <div className="player-profile-stats"><div><strong>{selectedPlayer.coins.toLocaleString('ru-RU')} 🟡</strong><span>Баланс</span></div><div><strong>+{selectedPlayer.income || 0}/ч</strong><span>Стажёр</span></div><div><strong>{selectedPlayer.slaves?.length || 0}</strong><span>Работники</span></div></div>
+        <div className="player-profile-actions"><span className="player-profile-clan">🏰 {selectedPlayer.clanName || 'Без клана'}</span><button type="button" onClick={handleAttack}>Сейчас бросить камень нельзя</button></div>
+        <div className="player-profile-workers-heading"><strong>Работники&nbsp; {selectedPlayer.slaves?.length || 0}</strong><span>База после покупки</span></div>
+        <div className="player-profile-workers">{selectedPlayer.slaves?.slice(0, 10).map((ch: any) => <div className="player-worker-row" key={ch.id}><Avatar size={40} src={ch.avatar} /><div><strong>{ch.name}</strong><span>+{ch.income || 0}/ч <em>{ch.rarity || 'Дворник'}</em></span></div><span className="player-worker-price">♧ 200 🟡</span></div>)}{(!selectedPlayer.slaves || selectedPlayer.slaves.length === 0) && <div className="player-profile-empty">Работников пока нет</div>}</div>
+        <div className="player-profile-footer"><button type="button" className="player-profile-buy" onClick={handleBuyPlayer} disabled={buying}>♧ {buying ? 'Покупка...' : `Купить за ${selectedPlayer.coins.toLocaleString('ru-RU')} 🟡`}</button><span>Покупка временно недоступна</span></div>
+      </section>
     </div>
   );
 }
