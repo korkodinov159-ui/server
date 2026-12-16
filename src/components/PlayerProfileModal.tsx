@@ -7,6 +7,7 @@ import { useState } from 'react';
 export function PlayerProfileModal() {
   const { selectedPlayer, closeProfile } = useProfile();
   const [buying, setBuying] = useState(false);
+  const PLAYER_PURCHASE_PRICE = 100;
 
   if (!selectedPlayer) return null;
 
@@ -44,7 +45,7 @@ export function PlayerProfileModal() {
         <div className="player-profile-actions"><span className="player-profile-clan">🏰 {selectedPlayer.clanName || 'Без клана'}</span><button type="button" onClick={handleAttack}>Сейчас бросить камень нельзя</button></div>
         <div className="player-profile-workers-heading"><strong>Работники&nbsp; {selectedPlayer.slaves?.length || 0}</strong><span>База после покупки</span></div>
         <div className="player-profile-workers">{selectedPlayer.slaves?.slice(0, 10).map((ch: any) => <div className="player-worker-row" key={ch.id}><Avatar size={40} src={ch.avatar} /><div><strong>{ch.name}</strong><span>+{ch.income || 0}/ч <em>{ch.rarity || 'Дворник'}</em></span></div><span className="player-worker-price">♧ 200 🟡</span></div>)}{(!selectedPlayer.slaves || selectedPlayer.slaves.length === 0) && <div className="player-profile-empty">Работников пока нет</div>}</div>
-        <div className="player-profile-footer"><button type="button" className="player-profile-buy" onClick={handleBuyPlayer} disabled={buying}>♧ {buying ? 'Покупка...' : `Купить за ${selectedPlayer.coins.toLocaleString('ru-RU')} 🟡`}</button><span>Покупка временно недоступна</span></div>
+        <div className="player-profile-footer"><button type="button" className="player-profile-buy" onClick={handleBuyPlayer} disabled={buying}>♧ {buying ? 'Покупка...' : `Купить за ${PLAYER_PURCHASE_PRICE} 🟡`}</button><span>Игрок станет вашим работником</span></div>
       </section>
     </div>
   );
