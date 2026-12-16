@@ -490,34 +490,6 @@ app.post('/api/character/buy', (req, res) => {
   });
 });
 
-app.post('/api/character/buy-player', (req, res) => {
-  const buyerVkId = econUser(req, res);
-  const targetVkId = String(req.body?.targetVkId || '');
-  const price = 100;
-  if (!buyerVkId) return;
-  if (!/^\d+$/.test(targetVkId)) return res.status(400).json({ error: 'Некорректный игрок' });
-  if (buyerVkId === targetVkId) return res.status(400).json({ error: 'Нельзя купить самого себя' });
-
-  db.get(`SELECT vk_id, coins, owned_by_vk_id FROM players WHERE vk_id=?`, [buyerVkId], (buyerErr, buyer) => {
-    if (buyerErr || !buyer) return res.status(404).json({ error: 'Покупатель не найден' });
-    db.get(`SELECT vk_id, name, owned_by_vk_id FROM players WHERE vk_id=?`, [targetVkId], (targetErr, target) => {
-      if (targetErr || !target) return res.status(404).json({ error: 'Игрок не найден' });
-      if (target.owned_by_vk_id) return res.status(400).json({ error: 'Игрок уже находится под властью другого игрока' });
-      if (Number(buyer.coins) < price) return res.status(400).json({ error: 'Недостаточно монет', price });
-
-      db.serialize(() => {
-        db.run('BEGIN IMMEDIATE TRANSACTION');
-        db.run(`UPDATE players SET coins=coins-? WHERE vk_id=? AND coins>=?`, [price, buyerVkId, price]);
-        db.run(`UPDATE players SET owned_by_vk_id=? WHERE vk_id=? AND owned_by_vk_id IS NULL`, [buyerVkId, targetVkId], function updateTarget(updateErr) {
-          if (updateErr || this.changes !== 1) return db.run('ROLLBACK', () => res.status(409).json({ error: 'Игрок уже был куплен' }));
-          db.run('COMMIT', (commitErr) => commitErr ? res.status(500).json({ error: commitErr.message }) : res.json({ success: true, paid: price, targetVkId, targetName: target.name, coins: Number(buyer.coins) - price }));
-        });
-      });
-    });
-  });
-});
-
-
 app.post('/api/character/sell', (req, res) => {
   const vkId = econUser(req, res); const charId = String(req.body?.charId || '');
   db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
