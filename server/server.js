@@ -95,6 +95,8 @@ db.serialize(() => {
   db.run(`ALTER TABLE players ADD COLUMN advent_days TEXT DEFAULT '[]'`, () => {});
   db.run(`ALTER TABLE players ADD COLUMN workers_bought INTEGER DEFAULT 0`, () => {});
   db.run(`ALTER TABLE players ADD COLUMN income_collects INTEGER DEFAULT 0`, () => {});
+  db.run(`ALTER TABLE players ADD COLUMN last_income_collect_at INTEGER DEFAULT 0`, () => {});
+
 
 
 
