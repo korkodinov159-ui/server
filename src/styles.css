@@ -1135,6 +1135,17 @@ body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index
 @media(max-width:600px){.page-shell,.profile-page,.page-content{padding-left:16px!important;padding-right:16px!important}.custom-tabbar{left:8px;right:8px;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}}
 
+/* Reference-style compact bottom navigation */
+.custom-tabbar { left: 6px!important; right: 6px!important; bottom: 8px!important; height: 52px!important; padding: 3px 4px!important; gap: 2px!important; background: rgba(38, 17, 29, .96)!important; border: 1px solid rgba(143, 83, 111, .42)!important; border-radius: 20px!important; box-shadow: 0 8px 24px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.05)!important; backdrop-filter: blur(18px)!important; }
+.tab-item { position: relative; min-width: 0!important; min-height: 46px!important; padding: 3px 4px!important; border-radius: 15px!important; color: #b8a0ab!important; font-size: 9px!important; font-weight: 700!important; gap: 1px!important; }
+.tab-item:hover { background: rgba(113, 45, 75, .32)!important; }
+.tab-item.active { color: #f0b1c7!important; background: rgba(112, 43, 73, .7)!important; box-shadow: none!important; }
+.tab-icon { width: 22px!important; height: 22px!important; margin-bottom: 0!important; color: #c6a7b5!important; }
+.tab-item.active .tab-icon { color: #f4b2c8!important; filter: none!important; }
+.tab-icon-with-dot i { position: absolute; top: 5px; left: calc(50% + 5px); width: 7px; height: 7px; border-radius: 50%; background: #f08aa8; box-shadow: 0 0 0 2px rgba(38,17,29,.96); }
+@media (min-width: 600px) { .custom-tabbar { width: min(calc(100% - 12px), 540px)!important; left: 50%!important; right: auto!important; transform: translateX(-50%)!important; } }
+
+
 .event-banner { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 900; width: min(680px, calc(100vw - 24px)); box-sizing: border-box; padding: 12px 16px; border-radius: 16px; display: flex; justify-content: space-between; gap: 12px; color: #f4f7ff; background: rgba(20,28,48,.96); border: 1px solid var(--ce-border); box-shadow: var(--ce-shadow); font-size: 13px; }
 .event-banner span { color: var(--ce-muted); white-space: nowrap; }
 .event-banner-discount_phase { border-color: rgba(255,200,92,.55); }

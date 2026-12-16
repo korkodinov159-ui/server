@@ -6,6 +6,7 @@ import './styles.css';
 import { GameProvider, useGame } from './store/gameStore';
 import { ProfileProvider } from './context/ProfileContext';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
+import { BonusesModal } from './components/BonusesModal';
 import { DailyRewardModal } from './components/DailyRewardModal';
 import { ToastViewport } from './components/ToastViewport';
 import { EventBanner } from './components/EventBanner';
@@ -22,7 +23,7 @@ import { Regions } from './panels/Regions';
 import { ClanDetails } from './panels/ClanDetails';
 import { Clan } from './panels/Clan';
 
-import { Icon24SartOutline, Icon24Market, Icon24CupOutline, Icon24User, Icon24LocationMapOutline } from '@vkontakte/icons';
+import { Icon24SartOutline, Icon24Market, Icon24CupOutline, Icon24User, Icon24Fire } from '@vkontakte/icons';
 
 // РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РїРѕРєР°Р· РµР¶РµРґРЅРµРІРЅРѕР№ РЅР°РіСЂР°РґС‹ РїСЂРё Р·Р°С…РѕРґРµ
 function DailyAutoOpener() {
@@ -36,6 +37,7 @@ export function App() {
   // РўРµРїРµСЂСЊ СЃС‚Р°СЂС‚РѕРІР°СЏ РїР°РЅРµР»СЊ вЂ” profile
   const [activePanel, setActivePanel] = useState('profile');
   const [selectedClanId, setSelectedClanId] = useState<string | null>(null);
+  const [bonusesOpen, setBonusesOpen] = useState(false);
 
   return (
     <ConfigProvider>
@@ -74,13 +76,13 @@ export function App() {
 
               <DailyAutoOpener />
               <PlayerProfileModal />
+              <BonusesModal open={bonusesOpen} onClose={() => setBonusesOpen(false)} />
               <ToastViewport />
 
               <nav className="custom-tabbar" aria-label="Основная навигация">
-                <button type="button" className={`tab-item ${activePanel === 'profile' ? 'active' : ''}`} onClick={() => setActivePanel('profile')}><span className="tab-icon" aria-hidden="true"><Icon24User /></span><span>Профиль</span></button>
                 <button type="button" className={`tab-item ${activePanel === 'top' || activePanel === 'clan_details' || activePanel === 'clan' ? 'active' : ''}`} onClick={() => setActivePanel('top')}><span className="tab-icon" aria-hidden="true"><Icon24CupOutline /></span><span>Рейтинг</span></button>
-                <button type="button" className={`tab-item ${activePanel === 'regions' ? 'active' : ''}`} onClick={() => setActivePanel('regions')}><span className="tab-icon" aria-hidden="true"><Icon24LocationMapOutline /></span><span>Регионы</span></button>
-
+                <button type="button" className="tab-item tab-item-bonuses" onClick={() => setBonusesOpen(true)}><span className="tab-icon tab-icon-with-dot" aria-hidden="true"><Icon24Fire /><i /></span><span>Бонусы</span></button>
+                <button type="button" className={`tab-item ${activePanel === 'profile' ? 'active' : ''}`} onClick={() => setActivePanel('profile')}><span className="tab-icon" aria-hidden="true"><Icon24User /></span><span>Профиль</span></button>
                 <button type="button" className={`tab-item ${activePanel === 'market' ? 'active' : ''}`} onClick={() => setActivePanel('market')}><span className="tab-icon" aria-hidden="true"><Icon24SartOutline /></span><span>Рынок</span></button>
                 <button type="button" className={`tab-item ${activePanel === 'shop' ? 'active' : ''}`} onClick={() => setActivePanel('shop')}><span className="tab-icon" aria-hidden="true"><Icon24Market /></span><span>Магазин</span></button>
               </nav>

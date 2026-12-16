@@ -6,7 +6,6 @@ import { calcCurrentPrice, calcGiveAwayPayout, calcSellerPayout, isJudgmentDayNo
 import { BonusesModal } from '../components/BonusesModal';
 import { ChestModal } from '../components/ChestModal';
 import { SlaveProfileModal } from '../components/SlaveProfileModal';
-import { JudgmentTimer } from '../components/JudgmentTimer';
 import { Character } from '../types';
 
 const IMPERORS_PER_PAGE = 25;
@@ -106,11 +105,6 @@ export function Profile({ go }: { go: (p: string) => void }) {
             </div>
           </section>
         )}
-        <JudgmentTimer />
-
-
-
-
         {/* СТАТИСТИКА */}
         <div className="profile-stats-grid" style={{ marginTop: 16 }}>
           <div className="profile-stat-card"><Icon24Chart /><strong>{formatMoney(effectiveIncomePerHour)}</strong><span>доход / час</span></div>
