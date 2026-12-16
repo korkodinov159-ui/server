@@ -1,10 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import bridge from '@vkontakte/vk-bridge';
 
-import {Icon28CoinsOutline} from '@vkontakte/icons';
-
-
-
 import { Icon24Coins } from '@vkontakte/icons';
 import { Panel, PanelHeader, Div, Avatar, Input } from '@vkontakte/vkui';
 import { useGame } from '../store/gameStore';
@@ -164,40 +160,25 @@ export function Market() {
             const oldPrice = getLotPrice(lot);
             const finalPrice = eventPhase === 'DISCOUNT_PHASE' ? Math.floor(oldPrice / 2) : oldPrice;
             return (
-              <div key={lot.id} className="glass-panel market-lot-card" role="button" tabIndex={0} onClick={() => openProfile({ vk_id: lot.character.ownerVkId || lot.sellerVkId || lot.id, name: lot.character.ownerName || lot.sellerName, avatar: lot.character.ownerAvatar || lot.character.avatar, coins: 0, income: lot.character.income, slaves: [lot.character], clanName: undefined })} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 16, marginBottom: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                  <Avatar size={48} src={lot.character.avatar} style={{ border: '2px solid #2a2a35', flexShrink: 0 }} />
-                  <div style={{ marginLeft: 12, minWidth: 0 }}>
-                    <div className="text-value" style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>{lot.character.name}</div>
-                    <div style={{ color: '#4ade80', fontSize: 13, fontWeight: 600, marginTop: 2 }}>
-                      +{lot.character.income} <Icon28CoinsOutline/> / ч → после покупки +{Math.min(500, Math.ceil(lot.character.income * 1.3))} <Icon28CoinsOutline/> / ч
-                    </div>
-                    <div style={{ fontSize: 10, color: '#888', marginTop: 2 }}>
-                      {lot.character.boughtBySelf ? ' • Выкуплен' : ''}
-                    </div>
+              <div key={lot.id} className="glass-panel market-lot-card" role="button" tabIndex={0} onClick={() => openProfile({ vk_id: lot.character.ownerVkId || lot.sellerVkId || lot.id, name: lot.character.ownerName || lot.sellerName, avatar: lot.character.ownerAvatar || lot.character.avatar, coins: 0, income: lot.character.income, slaves: [lot.character], clanName: undefined })}>
+                <div className="market-lot-main">
+                  <Avatar size={48} src={lot.character.avatar} className="market-lot-avatar" />
+                  <div className="market-lot-info">
+                    <div className="text-value market-lot-name">{lot.character.name}</div>
+                    <div className="market-lot-income"><span>+{lot.character.income} <Icon24Coins aria-hidden="true" /></span><span> / ч</span><span className="market-lot-after">→ после покупки +{Math.min(500, Math.ceil(lot.character.income * 1.3))} <Icon24Coins aria-hidden="true" /> / ч</span></div>
+                    <div className="market-lot-meta">{lot.character.boughtBySelf ? '• Выкуплен' : ''}</div>
                   </div>
                 </div>
 
                 <button
                   onClick={(event) => { event.stopPropagation(); buyLot(lot.id); }}
                   disabled={isCooldown}
-                  style={{
-                    background: isCooldown ? '#2a2a35' : 'rgba(90, 122, 245, 0.15)',
-                    border: isCooldown ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(90, 122, 245, 0.5)',
-                    borderRadius: 24, padding: '8px 16px', display: 'flex', alignItems: 'center',
-                    gap: 6, cursor: isCooldown ? 'not-allowed' : 'pointer',
-                    flexShrink: 0, marginLeft: 8,
-                  }}
+                  className="market-price-button"
                 >
                   {isCooldown ? (
-                    <span style={{ color: '#888', fontSize: 13, fontWeight: 700 }}>Ждите {cooldownSec} с</span>
+                    <span className="market-price-wait">Ждите {cooldownSec} с</span>
                   ) : (
-                    <>
-                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#5a7af5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon24Coins style={{ width: 10, height: 10, color: '#fff' }} />
-                      </div>
-                      <span style={{ color: '#5a7af5', fontSize: 15, fontWeight: 800 }}>{eventPhase === 'DISCOUNT_PHASE' ? <><s style={{ color: '#8e8e9a', marginRight: 6 }}>{fmt(oldPrice)}</s><strong style={{ color: '#55e39a' }}>{fmt(finalPrice)}</strong></> : fmt(finalPrice)}</span>
-                    </>
+                    <><span className="coin-badge"><Icon24Coins aria-hidden="true" /></span><span className="market-price-value">{eventPhase === 'DISCOUNT_PHASE' ? <><s>{fmt(oldPrice)}</s><strong>{fmt(finalPrice)}</strong></> : fmt(finalPrice)}</span></>
                   )}
                 </button>
               </div>

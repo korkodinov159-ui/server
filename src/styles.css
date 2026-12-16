@@ -1181,3 +1181,25 @@ body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index
 .region-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.06); color: #b7b4c6; }
 .region-stats strong { display: block; margin-top: 4px; color: #fff; font-size: 16px; }
 @media (max-width: 480px) { .region-zone-label { font-size: 11px; padding: 6px 8px; } .regions-map-hint { font-size: 10px; } .region-resources { font-size: 12px; } }
+
+/* Market cards: prevent overflow and keep every coin value consistent */
+.market-lot-card { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; padding:12px 16px!important; border-radius:16px!important; margin-bottom:0!important; }
+.market-lot-main { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 auto; }
+.market-lot-avatar { flex:0 0 auto; border:2px solid #2a2a35; }
+.market-lot-info { min-width:0; flex:1 1 auto; overflow:hidden; }
+.market-lot-name { overflow:hidden; color:#fff!important; font-size:15px!important; font-weight:600!important; text-overflow:ellipsis; white-space:nowrap; }
+.market-lot-income { display:flex; align-items:center; flex-wrap:wrap; gap:3px; margin-top:2px; color:#4ade80; font-size:12px; font-weight:700; line-height:1.35; }
+.market-lot-income span { display:inline-flex; align-items:center; white-space:nowrap; }
+.market-lot-income svg, .coin-badge svg { width:16px; height:16px; flex:0 0 auto; }
+.market-lot-after { color:#4ade80; }
+.market-lot-meta { min-height:13px; margin-top:2px; color:#888; font-size:10px; }
+.market-price-button { display:flex; align-items:center; justify-content:center; flex:0 0 auto; min-width:87px; min-height:42px; margin-left:0; padding:8px 12px; gap:6px; border:1px solid rgba(90,122,245,.5); border-radius:24px; background:rgba(90,122,245,.15); cursor:pointer; }
+.market-price-button:disabled { border-color:rgba(255,255,255,.05); background:#2a2a35; cursor:not-allowed; }
+.coin-badge { display:grid; place-items:center; width:16px; height:16px; border-radius:50%; background:#5a7af5; color:#fff; }
+.coin-badge svg { width:10px; height:10px; }
+.market-price-value { color:#a9baff; font-size:15px; font-weight:800; white-space:nowrap; }
+.market-price-value s { margin-right:6px; color:#8e8e9a; font-weight:600; }
+.market-price-value strong { color:#55e39a; }
+.market-price-wait { color:#aaa; font-size:12px; font-weight:700; white-space:nowrap; }
+@media (max-width:420px) { .market-lot-card { gap:8px; padding:10px 12px!important; } .market-lot-main { gap:9px; } .market-lot-income { font-size:11px; } .market-price-button { min-width:78px; padding:7px 9px; } .market-price-value { font-size:14px; } }
+
