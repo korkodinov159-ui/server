@@ -152,8 +152,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }));
 
         try {
-          const serverLots = await apiGet<MarketLot[]>('/market');
-          setLots(Array.isArray(serverLots) ? serverLots : []);
+    const serverLots = await apiGet<MarketLot[]>('/market');
+    setLots(Array.isArray(serverLots) ? serverLots : []);
         } catch (marketError) {
           console.error('Ошибка загрузки рынка', marketError);
         }
@@ -165,19 +165,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setAdminStatus(false);
         }
 
-        try {
-          await loadRegions();
-        } catch (regionsError) {
-          console.error('Ошибка загрузки регионов', regionsError);
-        }
+
+        await loadRegions();
 
         if (data.clan_id) {
-          try {
-            const cData = await apiGet(`/clan/${data.clan_id}`);
-            setClanData(cData);
-          } catch (clanError) {
-            console.error('Ошибка загрузки клана', clanError);
-          }
+          const cData = await apiGet(`/clan/${data.clan_id}`);
+          setClanData(cData);
         }
 
         if (invitedBy) {
