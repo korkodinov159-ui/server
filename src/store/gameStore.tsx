@@ -125,9 +125,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let invitedBy: string | null = null;
 
       try {
-        const syncResult = await apiPost<{ referralAccepted?: boolean }>('/sync', { name: vkName, avatar: vkAvatar, referralCode: urlRef || undefined });
+        const syncResult = await apiPost<any>('/sync', { name: vkName, avatar: vkAvatar, referralCode: urlRef || undefined });
         invitedBy = syncResult.referralAccepted ? urlRef : null;
-        const data = await apiGet<any>(`/player/${vkId}`);
+        const data = syncResult;
         const serverReferrals = await apiGet<ReferralInfo[]>('/referrals');
         const newbieBonus = 0;
 
