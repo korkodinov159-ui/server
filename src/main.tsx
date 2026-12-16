@@ -4,12 +4,18 @@ import vkBridge from '@vkontakte/vk-bridge';
 import { App } from './App';
 import './styles.css';
 
-void vkBridge.send('VKWebAppInit').catch((error) => {
-  console.warn('VK Bridge initialization failed:', error);
-});
+async function startApp() {
+  try {
+    await vkBridge.send('VKWebAppInit');
+  } catch (error) {
+    console.warn('VK Bridge initialization failed:', error);
+  }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}
+
+void startApp();
