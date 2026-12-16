@@ -3,7 +3,6 @@ import {
   useGame,
   REF_WELCOME_BONUS,
   STORY_SHARE_REWARD,
-  CAREER_LEVELS,
 } from '../store/gameStore';
 
 interface Props {
@@ -32,7 +31,11 @@ export function BonusesModal({ open, onClose }: Props) {
     adCooldownEnd,
     adViewsToday,
     dailyAdLimit,
-    claimCareerReward,
+    progression,
+    loadProgression,
+    claimProgressionStage,
+    claimAdventDay,
+
   } = useGame();
 
   const [tab, setTab] = useState<Tab>('today');
@@ -164,58 +167,9 @@ export function BonusesModal({ open, onClose }: Props) {
 
         {tab === 'career' && (
           <>
-            <div className="text-sub" style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 12, marginTop: 8 }}>
-              Уровни карьеры
-            </div>
-
-            {CAREER_LEVELS.map((lvl) => {
-              const isDone = player.careerLevel >= lvl.level;
-              const isCurrent = player.careerLevel === lvl.level - 1;
-              const hasCoins = player.coins >= lvl.reqCoins;
-              const hasChars = player.characters.length >= lvl.reqCharacters;
-              const hasEarned = (player.totalEarned || 0) >= lvl.reqTotalEarned;
-              const isReady = isCurrent && hasCoins && hasChars && hasEarned;
-
-              return (
-                <div key={lvl.level} className="bonus-row" style={{ flexDirection: 'column', alignItems: 'stretch', opacity: isDone || isCurrent ? 1 : 0.4, border: isReady ? '1px solid #4ade80' : '1px solid rgba(255,255,255,0.05)', background: isReady ? 'rgba(74, 222, 128, 0.1)' : undefined }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', marginBottom: 8 }}>
-                    <div className="bonus-icon" style={{ background: isDone ? '#0f261b' : '#1a1a21', border: isDone ? '1px solid #4ade80' : 'none' }}>
-                      {lvl.emoji}
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div className="text-value" style={{ fontSize: 15, color: isDone ? '#4ade80' : '#fff' }}>
-                        {lvl.level}. {lvl.title} {isDone && '✓'}
-                      </div>
-                      <div className="text-sub" style={{ fontSize: 12 }}>
-                        Награда: {formatMoney(lvl.rewardCoins)} 💰 {lvl.rewardVotes > 0 && `+ ${lvl.rewardVotes} 🗳️`}
-                      </div>
-                    </div>
-                    {isCurrent && (
-                      <button onClick={claimCareerReward} disabled={!isReady} className="bonus-btn" style={{ background: isReady ? 'linear-gradient(180deg, #4ade80, #22c55e)' : '#2a2a35', color: isReady ? '#0a1a10' : '#888', opacity: isReady ? 1 : 0.6 }}>
-                        {isReady ? 'Забрать' : 'Закрыто'}
-                      </button>
-                    )}
-                  </div>
-
-                  {isCurrent && !isDone && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, background: '#121216', padding: 10, borderRadius: 8, fontSize: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: hasCoins ? '#4ade80' : '#ef4444' }}>
-                        <span>Монеты на счету:</span>
-                        <span>{formatMoney(player.coins)} / {formatMoney(lvl.reqCoins)}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: hasChars ? '#4ade80' : '#ef4444' }}>
-                        <span>Подданных:</span>
-                        <span>{player.characters.length} / {lvl.reqCharacters}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: hasEarned ? '#4ade80' : '#ef4444' }}>
-                        <span>Всего нафармлено:</span>
-                        <span>{formatMoney(player.totalEarned || 0)} / {formatMoney(lvl.reqTotalEarned)}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            <div className="text-sub" style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 12, marginTop: 8 }}>Карьера · сундуки</div>
+            {!progression ? <button className="btn-primary" onClick={() => void loadProgression()}>Загрузить задания</button> : progression.stages.map((stage) => { const tasks = progression.tasks.filter((task) => task.stage === stage.id); const ready = stage.status === 'completed'; return <div key={stage.id} className="bonus-row" style={{ flexDirection: 'column', alignItems: 'stretch', opacity: stage.status === 'locked' ? 0.45 : 1, border: ready ? '1px solid #4ade80' : undefined }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><b>Этап {stage.id}</b><span>{stage.completed} / {stage.total}</span></div><div className="bonus-progress"><div style={{ width: `${stage.completed / stage.total * 100}%`, background: ready ? '#4ade80' : '#5a7af5' }} /></div>{tasks.map((task) => <div key={task.id} className="text-sub" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}><span>{task.completed ? '✓' : '○'} {task.title}</span><span>{task.progress} / {task.target}</span></div>)}{ready && <button className="bonus-btn" onClick={() => void claimProgressionStage(stage.id)}>Открыть сундук · +500 💰</button>}</div>; })}
+            {progression && <><div className="text-sub" style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', margin: '20px 0 12px' }}>Адвент · {progression.advent.claimedDays.length} / 30</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>{progression.advent.rewards.map((reward) => { const claimed = progression.advent.claimedDays.includes(reward.day); const available = reward.day === progression.advent.claimedDays.length + 1; return <button key={reward.day} className="bonus-btn" disabled={!available} onClick={() => void claimAdventDay(reward.day)} style={{ minHeight: 56, opacity: claimed ? 0.45 : available ? 1 : 0.55 }}>{claimed ? '✓' : `Д${reward.day}`}<br />{reward.item ? `🎁 ${reward.item}` : `${formatMoney(reward.coins)} 💰`}</button>; })}</div></>}
           </>
         )}
 

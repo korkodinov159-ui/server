@@ -33,6 +33,8 @@ export const REF_PERCENT = 0.1;
 export const REF_NEWBIE_BONUS = 50000;
 export const STORY_SHARE_REWARD = 600000;
 export const STORY_COOLDOWN_MS = 60 * 60 * 1000;
+export interface Progression { tasks: Array<{ id: number; stage: number; title: string; description: string; target: number; progress: number; completed: boolean }>; stages: Array<{ id: number; completed: number; total: number; claimed: boolean; status: string; reward: number }>; advent: { claimedDays: number[]; rewards: Array<{ day: number; coins: number; item: string | null }> } }
+
 export const MAX_MARKET_LOTS = 15000;
 
 const DAILY_RESET_HOURS = 48;
@@ -66,6 +68,8 @@ interface GameState {
   buyCoinsForVotes: (coinsAmount: number, votesCost: number) => Promise<void>; openChest: (type: any) => Character | null; claimAdReward: () => Promise<void>;
   incomePerHour: number; effectiveIncomePerHour: number; clanBonusPercent: number; uncollectedCoins: number; displayCoins: number;
   adBuffActive: boolean; buyCount: number; buyCooldownEnd: number; adCooldownEnd: number; playerAdViews: number;
+  progression: Progression | null; loadProgression: () => Promise<void>; claimProgressionStage: (stage: number) => Promise<void>; claimAdventDay: (day: number) => Promise<void>;
+
   claimDailyReward: () => void; dailyStatus: any; getRefLink: () => string; shareRefLink: () => Promise<void>; inviteToProfile: () => Promise<void>;
   careerStatus: any; claimCareerReward: () => void; shareToStory: () => Promise<void>; storyCooldownEnd: number; adViewsToday: number; dailyAdLimit: number; judgmentStatus: any;
 }
@@ -93,6 +97,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 
   const [adminStatus, setAdminStatus] = useState(false);
+
+  const [progression, setProgression] = useState<Progression | null>(null);
 
   const [playerAdViews, setPlayerAdViews] = useState(0);
   const [clanData, setClanData] = useState<any>(null);
@@ -177,6 +183,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           try { const url = new URL(window.location.href); url.searchParams.delete('ref'); window.history.replaceState({}, '', url.toString()); } catch { /* URL may be unavailable outside a browser. */ }
         }
       } catch (e) {
+        try { setProgression(await apiGet<Progression>('/progression')); } catch (error) { console.error('Ошибка загрузки заданий', error); }
+
         console.error("Ошибка загрузки профиля", e);
         notify('Ошибка', 'Не удалось загрузить профиль', 'error');
       }
@@ -267,6 +275,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const careerCanClaim = !!nextCareer && player.coins >= nextCareer.reqCoins && player.characters.length >= nextCareer.reqCharacters && (player.totalEarned || 0) >= nextCareer.reqTotalEarned;
   const careerStatus = { currentLevel: player.careerLevel, nextLevel: nextCareer, canClaim: careerCanClaim, progress: { coins: player.coins, characters: player.characters.length, totalEarned: player.totalEarned || 0 } };
   
+  const loadProgression = async () => { setProgression(await apiGet<Progression>('/progression')); };
+  const claimProgressionStage = async (stage: number) => { const data = await apiPost<{ reward: number; coins: number; progression: Progression }>('/career/stage/claim', { stage }); setPlayer((prev) => ({ ...prev, coins: data.coins })); setProgression(data.progression); notify('Сундук открыт', `+${data.reward.toLocaleString()} 💰`, 'success'); };
+  const claimAdventDay = async (day: number) => { const data = await apiPost<{ coins: number; item: string | null; progression: Progression }>('/advent/claim', { day }); setPlayer((prev) => ({ ...prev, coins: prev.coins + data.coins })); setProgression(data.progression); notify('Адвент', data.item ? `Получен предмет: ${data.item}` : `+${data.coins.toLocaleString()} 💰`, 'success'); };
+
   const claimCareerReward = async () => {
     if (!careerCanClaim || !nextCareer) { notify('Не готово', 'Условия не выполнены', 'error'); return; }
     try {
@@ -485,6 +497,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       effectiveIncomePerHour,
       clanBonusPercent,
       uncollectedCoins,
+      progression, loadProgression, claimProgressionStage, claimAdventDay,
+
       displayCoins,
       adBuffActive,
       buyCount, buyCooldownEnd, adCooldownEnd, playerAdViews,
