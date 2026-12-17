@@ -52,7 +52,7 @@ function parseRefFromUrl(): string | null { try { const ref = new URLSearchParam
 
 interface GameState {
   player: Player; lots: MarketLot[]; clans: Clan[];
-  buyLot: (lotId: string) => Promise<void>; sellCharacter: (charId: string) => Promise<void>; giveAwayCharacter: (charId: string) => Promise<void>;
+  buyLot: (lotId: string) => Promise<void>; sellCharacter: (charId: string) => Promise<void>;
   buyoutSelf: () => Promise<void>; releaseCharacter: (charId: string) => void; upgradeCharacter: (charId: string) => void;
   createClan: (name: string, vkGroupId: string) => Promise<void>; joinClan: (clanId: string) => Promise<void>; claimIncome: () => Promise<void>;
   buyLimitCoins: () => void; buyLimitVotes: () => void; buyBoost: (type: any) => void; buyFrame: (frame: any) => Promise<void>;
@@ -371,15 +371,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e: any) { notify('Ошибка', e.message || 'Не удалось продать', 'error'); }
   };
 
-  const giveAwayCharacter = async (charId: string) => {
-    try {
-      const data = await apiPost<{ payout: number; isJudgmentDay: boolean }>('/character/give-away', { charId });
-      setPlayer((prev) => ({ ...prev, coins: prev.coins + data.payout, totalEarned: (prev.totalEarned || 0) + data.payout, characters: prev.characters.filter((c) => c.id !== charId) }));
-      if (data.payout > 0) notify('Отдан', `+${data.payout.toLocaleString()} 💰${data.isJudgmentDay ? ' (×0.5)' : ''}`, 'success');
-      else notify('Освобождён', 'Без выплаты (цена ≥ 500 000)', 'info');
-    } catch (e: any) { notify('Ошибка', e.message || 'Не удалось отдать', 'error'); }
-  };
-
   const buyoutSelf = async () => {
     try {
       const data = await apiPost<{ paid: number }>('/character/buyout-self');
@@ -491,7 +482,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       regions, resources, dailyTask, claimRegionDailyTask, loadRegions, buyRegion, upgradeRegion, collectRegions,
       admin: { isAdmin: adminStatus, addCoins: addAdminCoins },
 
-      buyLot, sellCharacter, giveAwayCharacter, buyoutSelf, releaseCharacter, upgradeCharacter,
+  buyLot, sellCharacter, buyoutSelf, releaseCharacter, upgradeCharacter,
       createClan, joinClan, claimIncome,
       buyLimitCoins, buyLimitVotes, buyBoost, buyFrame, buyCoinsForVotes, openChest, claimAdReward,
       incomePerHour: baseTotalIncome,

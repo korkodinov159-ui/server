@@ -6,14 +6,14 @@ import { ChestModal } from '../components/ChestModal';
 import { SlaveProfileModal } from '../components/SlaveProfileModal';
 import { JudgmentTimer } from '../components/JudgmentTimer';
 import { Character } from '../types';
-import { calcCurrentPrice, calcGiveAwayPayout, calcSellerPayout, isJudgmentDayNow } from '../config';
+import { calcCurrentPrice, calcSellerPayout } from '../config';
 import bridge from '@vkontakte/vk-bridge';
 import { Icon24Coins, Icon24CubeBoxOutline } from '@vkontakte/icons';
 
 export function Home() {
   const {
     player, incomePerHour, effectiveIncomePerHour, displayCoins, adBuffActive,
-    releaseCharacter, sellCharacter, giveAwayCharacter, openChest, claimIncome, buyoutSelf,
+    releaseCharacter, sellCharacter, openChest, claimIncome, buyoutSelf,
   } = useGame();
   const { openProfile } = useProfile();
 
@@ -41,7 +41,6 @@ export function Home() {
     });
   };
 
-  const isJD = isJudgmentDayNow();
   const fmt = (n: number) =>
     n >= 1_000_000 ? (n / 1_000_000).toFixed(2) + 'M'
     : n >= 1_000 ? (n / 1_000).toFixed(1) + 'K'
@@ -137,7 +136,6 @@ export function Home() {
           {filtered.map((ch) => {
             const currentPrice = calcCurrentPrice(ch.income, ch.resaleCount || 0, !!ch.boughtBySelf);
             const canSell = currentPrice < 20_000_000;
-            const givePayout = calcGiveAwayPayout(ch.income, ch.resaleCount || 0, !!ch.boughtBySelf, isJD);
             const sellerPayout = calcSellerPayout(ch.income);
 
             return (
@@ -174,18 +172,6 @@ export function Home() {
                       Продать
                     </button>
                   )}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); giveAwayCharacter(ch.id); }}
-                    style={{
-                      background: givePayout > 0 ? 'rgba(74, 222, 128, 0.1)' : 'rgba(255,255,255,0.05)',
-                      color: givePayout > 0 ? '#4ade80' : '#888',
-                      border: givePayout > 0 ? '1px solid rgba(74, 222, 128, 0.3)' : '1px solid rgba(255,255,255,0.05)',
-                      borderRadius: 20, padding: '6px 10px', fontWeight: 700, fontSize: 11, cursor: 'pointer',
-                    }}
-                    title={givePayout > 0 ? `Отдать: +${givePayout.toLocaleString()} 💰${isJD ? ' (Судный день ×0.5)' : ''}` : 'Цена ≥ 500k — без выплаты'}
-                  >
-                    {givePayout > 0 ? 'Отдать' : 'Освободить'}
-                  </button>
                 </div>
               </div>
             );
@@ -201,7 +187,6 @@ export function Home() {
         slave={selectedSlave}
         onClose={() => setSelectedSlave(null)}
         onRelease={(id) => { releaseCharacter(id); setSelectedSlave(null); }}
-        onGiveAway={(id) => { giveAwayCharacter(id); setSelectedSlave(null); }}
         onSell={(id) => { sellCharacter(id); setSelectedSlave(null); }}
       />
     </Panel>

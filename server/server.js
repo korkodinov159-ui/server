@@ -138,13 +138,15 @@ db.serialize(() => {
     )
   `);
 
+const SYSTEM_MARKET_TARGET = 100;
 const ensureSystemMarketLots = (done = () => {}) => {
+
   db.run(`CREATE TABLE IF NOT EXISTS market_lots (id TEXT PRIMARY KEY, seller_vk_id TEXT NOT NULL, character TEXT NOT NULL, created_at INTEGER NOT NULL, status TEXT DEFAULT 'active')`, () => {
     db.run(`ALTER TABLE market_lots ADD COLUMN status TEXT DEFAULT 'active'`, () => {
       db.get(`SELECT COUNT(*) AS count FROM market_lots WHERE seller_vk_id='system' AND (status='active' OR status IS NULL OR status='')`, [], (countErr, row) => {
         if (countErr) return done(countErr);
         const activeCount = Number(row?.count) || 0;
-        const missingCount = Math.max(0, 100 - activeCount);
+        const missingCount = Math.max(0, SYSTEM_MARKET_TARGET - activeCount);
         if (missingCount === 0) return done(null);
         const names = ['Екатерина', 'Зоя', 'Алла', 'Елена', 'Мария', 'София', 'Анастасия', 'Виктория'];
         const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -161,6 +163,10 @@ const ensureSystemMarketLots = (done = () => {}) => {
 };
 
 ensureSystemMarketLots();
+const systemMarketRefillTimer = setInterval(() => ensureSystemMarketLots(), 60_000);
+if (systemMarketRefillTimer.unref) systemMarketRefillTimer.unref();
+
+
 
 
 app.get('/api/event/status', (_req, res) => {
@@ -534,18 +540,6 @@ app.post('/api/character/sell', (req, res) => {
         db.run('COMMIT', () => res.json({ success: true, lotId, payout: 0 }));
       });
     });
-  });
-});
-
-app.post('/api/character/give-away', (req, res) => {
-
-  const vkId = econUser(req, res); const charId = String(req.body?.charId || '');
-  db.get(`SELECT * FROM players WHERE vk_id=?`, [vkId], (err, row) => {
-    if (err || !row) return res.status(404).json({ error: 'Игрок не найден' });
-    const chars = JSON.parse(row.characters || '[]'); const ch = chars.find((item) => item.id === charId);
-    if (!ch) return res.status(404).json({ error: 'Подданный не найден' });
-    const price = econPrice(ch); const payout = price >= 500000 ? 0 : Math.floor(price * 0.2273 / (econJudgment() ? 2 : 1));
-    db.run(`UPDATE players SET coins=coins+?, characters=? WHERE vk_id=?`, [payout, JSON.stringify(chars.filter((item) => item.id !== charId)), vkId], (updateErr) => updateErr ? res.status(500).json({ error: updateErr.message }) : res.json({ payout, isJudgmentDay: econJudgment(), coins: row.coins + payout }));
   });
 });
 

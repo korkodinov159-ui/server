@@ -24,8 +24,6 @@ export function upgradeCost(level: number, rarity: Rarity): number {
 export const MAX_BASE_INCOME = 500;
 export const PURCHASE_PRICE_MULTIPLIER = 2.2;
 export const SELLER_SHARE = 0.5;
-export const GIVE_AWAY_SHARE = 0.2273;
-export const GIVE_AWAY_MAX_PRICE = 500_000;
 export const MARKET_HIDE_THRESHOLD = 20_000_000;
 export const ACCUMULATION_HOURS_DEFAULT = 24;
 export const ACCUMULATION_HOURS_DONUT = 36;
@@ -52,18 +50,6 @@ export function nextIncome(currentIncome: number): number {
 
 export function calcSellerPayout(income: number): number {
   return Math.floor(calcBasePrice(income) * SELLER_SHARE);
-}
-
-export function calcGiveAwayPayout(
-  income: number,
-  resaleCount: number,
-  boughtBySelf: boolean,
-  isJudgmentDay: boolean,
-): number {
-  const current = calcCurrentPrice(income, resaleCount, boughtBySelf);
-  if (current >= GIVE_AWAY_MAX_PRICE) return 0;
-  const payout = Math.floor(current * GIVE_AWAY_SHARE);
-  return isJudgmentDay ? Math.floor(payout / 2) : payout;
 }
 
 export function calcSelfBuyoutPrice(income: number, resaleCount: number): number {

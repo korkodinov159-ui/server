@@ -1,22 +1,19 @@
 import { Avatar } from '@vkontakte/vkui';
 import type { Character } from '../types';
-import { calcCurrentPrice, calcSellerPayout, calcGiveAwayPayout, isJudgmentDayNow } from '../config';
+import { calcCurrentPrice, calcSellerPayout } from '../config';
 
 interface Props {
   slave: Character | null;
   onClose: () => void;
   onRelease: (id: string) => void;
-  onGiveAway: (id: string) => void;
   onSell: (id: string) => void;
 }
 
-export function SlaveProfileModal({ slave, onClose, onRelease, onGiveAway, onSell }: Props) {
+export function SlaveProfileModal({ slave, onClose, onRelease, onSell }: Props) {
   if (!slave) return null;
 
-  const isJD = isJudgmentDayNow();
   const currentPrice = calcCurrentPrice(slave.income, slave.resaleCount || 0, !!slave.boughtBySelf);
   const sellerPayout = calcSellerPayout(slave.income);
-  const givePayout = calcGiveAwayPayout(slave.income, slave.resaleCount || 0, !!slave.boughtBySelf, isJD);
   const nextIncomeVal = Math.min(500, Math.ceil(slave.income * 1.3));
 
   const itemStyle = {
@@ -74,22 +71,6 @@ export function SlaveProfileModal({ slave, onClose, onRelease, onGiveAway, onSel
           <span className="text-value" style={{ color: '#fbbf24' }}>+{sellerPayout.toLocaleString()} 💰</span>
         </div>
 
-        <div style={{ ...itemStyle, background: givePayout > 0 ? 'rgba(74,222,128,0.08)' : 'rgba(255,255,255,0.03)', border: givePayout > 0 ? '1px solid rgba(74,222,128,0.3)' : '1px solid rgba(255,255,255,0.05)' }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={iconBoxStyle('#4ade80')}><span style={{ color: '#000' }}>↩</span></div>
-            <span className="text-value">Отдать {isJD && givePayout > 0 ? '(×0.5)' : ''}</span>
-          </div>
-          <span className="text-value" style={{ color: givePayout > 0 ? '#4ade80' : '#888' }}>
-            {givePayout > 0 ? `+${givePayout.toLocaleString()} 💰` : 'без выплаты'}
-          </span>
-        </div>
-
-        {currentPrice >= 500_000 && (
-          <div style={{ fontSize: 11, color: '#888', textAlign: 'center', marginTop: 4, marginBottom: 8 }}>
-            Цена ≥ 500 000 — «отдать» нельзя, только освободить без выплаты
-          </div>
-        )}
-
         <div style={{ marginTop: 24 }}>
           <button
             className="btn-primary"
@@ -98,20 +79,13 @@ export function SlaveProfileModal({ slave, onClose, onRelease, onGiveAway, onSel
           >
             Продать на рынок (+{sellerPayout.toLocaleString()} 💰)
           </button>
-          <button
-            className="btn-primary"
-            style={{ background: givePayout > 0 ? 'rgba(74, 222, 128, 0.15)' : '#2a2a35', color: givePayout > 0 ? '#4ade80' : '#888', border: givePayout > 0 ? '1px solid #4ade80' : 'none', boxShadow: 'none', marginBottom: 12 }}
-            onClick={() => { onGiveAway(slave.id); onClose(); }}
-          >
-            {givePayout > 0 ? `Отдать (+${givePayout.toLocaleString()} 💰)` : 'Освободить (без выплаты)'}
-          </button>
-          <button
-            className="btn-primary"
-            style={{ background: 'transparent', color: '#888', boxShadow: 'none' }}
-            onClick={() => { onRelease(slave.id); onClose(); }}
-          >
-            Отпустить (удалить)
-          </button>
+            <button
+              className="btn-primary"
+              style={{ background: 'transparent', color: '#888', boxShadow: 'none' }}
+              onClick={() => { onRelease(slave.id); onClose(); }}
+            >
+              Отпустить (удалить)
+            </button>
         </div>
 
         <button className="btn-primary" style={{ background: 'transparent', color: '#888', boxShadow: 'none', marginTop: 12 }} onClick={onClose}>

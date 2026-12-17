@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Panel, Div, Avatar, Input } from '@vkontakte/vkui';
 import { Icon24Chart, Icon24Coins, Icon24Fire, Icon24Users } from '@vkontakte/icons';
 import { useGame } from '../store/gameStore';
-import { calcCurrentPrice, calcGiveAwayPayout, calcSellerPayout, isJudgmentDayNow } from '../config';
+import { calcCurrentPrice, calcSellerPayout } from '../config';
 import { SlaveProfileModal } from '../components/SlaveProfileModal';
 import { Character } from '../types';
 
@@ -31,12 +31,9 @@ export function Profile({ go }: { go: (p: string) => void }) {
     buyoutSelf,
     releaseCharacter,
     sellCharacter,
-    giveAwayCharacter,
     admin,
 
   } = useGame();
-
-  const isJD = isJudgmentDayNow();
 
   // Фильтрация подданных по поиску
   const filteredChars = useMemo(() => {
@@ -145,7 +142,6 @@ export function Profile({ go }: { go: (p: string) => void }) {
           {visibleImperors.map((ch) => {
             const currentPrice = calcCurrentPrice(ch.income, ch.resaleCount || 0, !!ch.boughtBySelf);
             const canSell = currentPrice < 20_000_000;
-            const givePayout = calcGiveAwayPayout(ch.income, ch.resaleCount || 0, !!ch.boughtBySelf, isJD);
             const sellerPayout = calcSellerPayout(ch.income);
 
             return (
@@ -182,18 +178,6 @@ export function Profile({ go }: { go: (p: string) => void }) {
                       Продать
                     </button>
                   )}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); giveAwayCharacter(ch.id); }}
-                    style={{
-                      background: givePayout > 0 ? 'rgba(74, 222, 128, 0.1)' : 'rgba(255,255,255,0.05)',
-                      color: givePayout > 0 ? '#4ade80' : '#888',
-                      border: givePayout > 0 ? '1px solid rgba(74, 222, 128, 0.3)' : '1px solid rgba(255,255,255,0.05)',
-                      borderRadius: 20, padding: '6px 10px', fontWeight: 700, fontSize: 11, cursor: 'pointer',
-                    }}
-                    title={givePayout > 0 ? `Отдать: +${givePayout.toLocaleString()} 💰${isJD ? ' (Судный день ×0.5)' : ''}` : 'Цена ≥ 500k — без выплаты'}
-                  >
-                    {givePayout > 0 ? 'Отдать' : 'Освободить'}
-                  </button>
                 </div>
               </div>
             );
@@ -220,7 +204,6 @@ export function Profile({ go }: { go: (p: string) => void }) {
         slave={selectedSlave}
         onClose={() => setSelectedSlave(null)}
         onRelease={(id) => { releaseCharacter(id); setSelectedSlave(null); }}
-        onGiveAway={(id) => { giveAwayCharacter(id); setSelectedSlave(null); }}
         onSell={(id) => { sellCharacter(id); setSelectedSlave(null); }}
       />
     </Panel>
