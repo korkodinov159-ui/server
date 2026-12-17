@@ -2,11 +2,20 @@ import bridge from '@vkontakte/vk-bridge';
 
 export const API_URL = import.meta.env.VITE_API_URL || 'https://korkodinov159-ui-server-80e9.twc1.net/api';
 
+function readUrlLaunchParams(): Record<string, string> {
+  const result: Record<string, string> = {};
+  try {
+    for (const source of [window.location.search, window.location.hash.replace(/^#/, '')]) {
+      for (const [key, value] of new URLSearchParams(source).entries()) {
+        if (key.startsWith('vk_') || key === 'sign') result[key] = value;
+      }
+    }
+  } catch {
+    // URL may be unavailable outside a browser.
+  }
+  return result;
+}
 let launchParams: Record<string, string> | null = null;
-
-/**
- * Кэшируем launch params. VK Bridge возвращает их один раз при запуске.
- */
 async function getLaunchParams(): Promise<Record<string, string>> {
   if (launchParams) return launchParams;
   try {
@@ -15,11 +24,13 @@ async function getLaunchParams(): Promise<Record<string, string>> {
     for (const [k, v] of Object.entries(params || {})) {
       if (v != null) result[k] = String(v);
     }
+    const urlParams = readUrlLaunchParams();
+    if (!params.vk_user_id && urlParams.vk_user_id) return (launchParams = urlParams);
     launchParams = result;
     return result;
   } catch {
-    launchParams = {};
-    return {};
+    launchParams = readUrlLaunchParams();
+    return launchParams;
   }
 }
 
@@ -31,7 +42,7 @@ async function withAuth<T extends Record<string, any>>(
   payload: T,
 ): Promise<T & { vk_user_id?: string; sign?: string }> {
   const params = await getLaunchParams();
-  if (!params.vk_user_id) throw new Error('VK user is not authenticated');
+  if (!params.vk_user_id) throw new Error('VK user is not authenticated. Перезапусти мини-приложение из VK.');
 
   const auth: Record<string, string> = {};
   for (const [k, v] of Object.entries(params)) {
